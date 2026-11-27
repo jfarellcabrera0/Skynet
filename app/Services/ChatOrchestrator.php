@@ -3,8 +3,10 @@
 namespace App\Services;
 
 use App\Models\User;
-use App\Services\Ollama\OllamaClient;
+use App\Services\Brain\ChatModel;
+use App\Services\Ollama\OllamaConnectionException;
 use App\Tools\ToolRegistry;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Tool-calling loop with a single corrective retry.
@@ -47,7 +49,7 @@ class ChatOrchestrator
     private const TOOL_RETRY_SUFFIX = "\n\nIMPORTANT: emit the tool call as a STRUCTURED tool_calls field with its real arguments — never write a tool invocation inside your reply text. If you intended to call a tool, do so now properly.";
 
     public function __construct(
-        private readonly OllamaClient $client,
+        private readonly ChatModel $client,
         private readonly ToolRegistry $registry,
         private readonly MemoryService $memory,
         private readonly ConversationService $conversations,
@@ -171,11 +173,19 @@ class ChatOrchestrator
             .$now->format('l, Y-m-d H:i').' ('.$now->getTimezone()->getName().'). '
             ."Use this to resolve relative dates like 'today'.";
 
-        $recalled = $this->memory->recall(
-            $userMessage,
-            (int) config('ollama.memory_recall_top_k', 3),
-            (int) config('ollama.memory_recall_char_cap', 200),
-        );
+        // Recall embeds the message through Ollama. With the brain on
+        // llama-server, Ollama may not be running; a missing memory must not
+        // take the whole turn down, so the prompt just goes without it.
+        try {
+            $recalled = $this->memory->recall(
+                $userMessage,
+                (int) config('ollama.memory_recall_top_k', 3),
+                (int) config('ollama.memory_recall_char_cap', 200),
+            );
+        } catch (OllamaConnectionException $e) {
+            Log::warning('Memory recall skipped: embeddings unavailable.', ['error' => $e->getMessage()]);
+            $recalled = '';
+        }
 
         if ($recalled !== '') {
             $prompt .= " Remembered preferences:\n".$recalled;

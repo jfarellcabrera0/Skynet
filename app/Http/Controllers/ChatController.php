@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
+use App\Services\Brain\BrainConnectionException;
 use App\Services\ChatLoopExhaustedException;
 use App\Services\ChatOrchestrator;
 use App\Services\ConversationService;
 use App\Services\Ollama\OllamaConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use App\Models\User;
 
 class ChatController extends Controller
 {
@@ -27,6 +28,11 @@ class ChatController extends Controller
 
         try {
             $result = $orchestrator->handle($validated['message'], $validated['session_id'] ?? null);
+        } catch (BrainConnectionException $e) {
+            return response()->json([
+                'error' => 'brain_unreachable',
+                'message' => $e->getMessage(),
+            ], 502);
         } catch (OllamaConnectionException $e) {
             return response()->json([
                 'error' => 'ollama_unreachable',

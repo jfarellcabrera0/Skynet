@@ -13,6 +13,10 @@ function fakeChatEndpoint(array $sequence): void
     Http::fake(['*/api/chat' => Http::sequence($sequence)]);
 }
 
+// Memory recall embeds every message; keep it offline (otherwise the request
+// reaches for a real Ollama and the turn fails with 502).
+beforeEach(fn () => $this->app->bind(EmbeddingProvider::class, FakeEmbeddingProvider::class));
+
 it('answers a plain question with a reply and empty tool_calls', function () {
     User::create(['name' => 'Tester', 'email' => 'tester@example.com']);
 
