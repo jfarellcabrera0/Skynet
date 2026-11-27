@@ -92,11 +92,16 @@ class ChatOrchestrator
             $this->conversations->append($conversation, 'user', $userMessage);
         }
 
-        /** @var list<array{name: string, arguments: array<string, mixed>, result: array<string, mixed>}> $trace */
+        /** @var list<array{name: string, arguments: array<string, mixed>, result: array<string, mixed>, duration_ms: float}> $trace */
         $trace = [];
+        $brainCalls = 0;
+        $brainMs = 0.0;
 
         for ($iteration = 0; $iteration < $maxIterations; $iteration++) {
+            $started = hrtime(true);
             $response = $this->client->chat($messages, $this->registry->definitions());
+            $brainCalls++;
+            $brainMs += (hrtime(true) - $started) / 1e6;
 
             if ($response['tool_calls'] === []) {
                 // No structured tool call. If the reply text signals a leaked
@@ -127,6 +132,11 @@ class ChatOrchestrator
                     toolCalls: $trace,
                     history: $conversation !== null ? $this->conversations->recent($conversation) : [],
                     sessionId: $conversation?->session_id,
+                    metrics: [
+                        'brain_calls' => $brainCalls,
+                        'brain_ms' => round($brainMs, 1),
+                        'tools_ms' => round(array_sum(array_column($trace, 'duration_ms')), 1),
+                    ],
                 );
             }
 
@@ -205,14 +215,25 @@ class ChatOrchestrator
      */
     private function resolveAndRun(string $name, array $args, array &$trace): array
     {
+        // Each call is timed (validation included) for the lab and tool tuning.
+        $started = hrtime(true);
+        $record = function (array $result) use (&$trace, $name, $args, $started): void {
+            $trace[] = [
+                'name' => $name,
+                'arguments' => $args,
+                'result' => $result,
+                'duration_ms' => round((hrtime(true) - $started) / 1e6, 1),
+            ];
+        };
+
         if (! $this->registry->has($name)) {
-            $trace[] = ['name' => $name, 'arguments' => $args, 'result' => ['error' => 'unknown_tool']];
+            $record(['error' => 'unknown_tool']);
 
             return $this->toolMessage($name, ['error' => "Unknown tool [{$name}]. Available tools are listed in your instructions."]);
         }
 
         if ($errors = $this->validateArgs($this->registry->get($name)->schema(), $args)) {
-            $trace[] = ['name' => $name, 'arguments' => $args, 'result' => ['error' => 'invalid_arguments', 'details' => $errors]];
+            $record(['error' => 'invalid_arguments', 'details' => $errors]);
 
             return $this->toolMessage($name, ['error' => 'Invalid arguments.', 'validation' => $errors]);
         }
@@ -220,12 +241,12 @@ class ChatOrchestrator
         try {
             $result = $this->registry->get($name)->execute($args);
         } catch (\Throwable $e) {
-            $trace[] = ['name' => $name, 'arguments' => $args, 'result' => ['error' => 'execution_failed']];
+            $record(['error' => 'execution_failed']);
 
             return $this->toolMessage($name, ['error' => 'Tool execution failed: '.$e->getMessage()]);
         }
 
-        $trace[] = ['name' => $name, 'arguments' => $args, 'result' => $result];
+        $record($result);
 
         return $this->toolMessage($name, $result);
     }

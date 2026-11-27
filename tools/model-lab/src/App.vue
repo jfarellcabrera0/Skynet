@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { ServiceHealth, ServiceName } from '../shared/api.ts';
 import BrainPanel from './components/BrainPanel.vue';
+import ChatPanel from './components/ChatPanel.vue';
 import DecisionPanel from './components/DecisionPanel.vue';
 import HistoryTable from './components/HistoryTable.vue';
 import PipelinePanel from './components/PipelinePanel.vue';
@@ -11,13 +12,13 @@ import TtsPanel from './components/TtsPanel.vue';
 import { api } from './lib/api.ts';
 import { ms } from './lib/format.ts';
 
-const TABS = ['brain', 'stt', 'tts', 'decision', 'pipeline'] as const;
+const TABS = ['chat', 'brain', 'stt', 'tts', 'decision', 'pipeline'] as const;
 type Tab = (typeof TABS)[number];
 
 const readTab = (): Tab => {
     const hash = location.hash.slice(1) as Tab;
 
-    return TABS.includes(hash) ? hash : 'brain';
+    return TABS.includes(hash) ? hash : 'chat';
 };
 
 const tab = ref<Tab>(readTab());
@@ -72,7 +73,8 @@ onBeforeUnmount(() => timer && clearInterval(timer));
                 <button v-for="t in TABS" :key="t" :class="{ active: tab === t }" @click="select(t)">{{ t }}</button>
             </nav>
             <KeepAlive>
-                <BrainPanel v-if="tab === 'brain'" :model="model('brain')" />
+                <ChatPanel v-if="tab === 'chat'" :online="!!byName.app?.ok" :url="byName.app?.url ?? null" />
+                <BrainPanel v-else-if="tab === 'brain'" :model="model('brain')" />
                 <SttPanel v-else-if="tab === 'stt'" :model="model('stt')" />
                 <TtsPanel
                     v-else-if="tab === 'tts'"

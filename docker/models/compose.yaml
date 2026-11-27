@@ -175,6 +175,10 @@ services:
     environment:
       LAB_STT_MODEL: ${WHISPER_FILE}
       LAB_TTS_MODEL: ${TTS_FILE}
+      # The Skynet app for the Chat tab (root compose `app` profile, or composer dev).
+      SKYNET_APP_URL: http://host.docker.internal:${APP_PORT:-8000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:${LAB_PORT:-5180}:5180"
     volumes:

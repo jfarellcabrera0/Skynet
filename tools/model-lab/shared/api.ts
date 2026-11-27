@@ -1,7 +1,7 @@
 // Wire types between the lab UI and the lab server.
 import type { BrainTimings, GpuSample, WavInfo } from './metrics.ts';
 
-export type ServiceName = 'brain' | 'stt' | 'tts' | 'tts-python' | 'decision';
+export type ServiceName = 'brain' | 'stt' | 'tts' | 'tts-python' | 'decision' | 'app';
 
 export interface ServiceHealth {
     name: ServiceName;

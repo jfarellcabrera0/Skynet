@@ -58,6 +58,26 @@ beforeEach(() => {
                 ]);
             }
 
+            if (input.startsWith('/api/app/history')) {
+                return new Response(JSON.stringify({ session_id: 's', history: [] }));
+            }
+
+            if (input === '/api/app/chat') {
+                return new Response(
+                    JSON.stringify({
+                        labMs: 812,
+                        data: {
+                            reply: 'Son las diez.',
+                            input: 'text',
+                            transcript: null,
+                            tool_calls: [{ name: 'get_current_time', arguments: {}, result: { time: '10:00' }, duration_ms: 3.2 }],
+                            timings: { stt_ms: null, total_ms: 790 },
+                            metrics: { brain_calls: 2, brain_ms: 760, tools_ms: 3.2 },
+                        },
+                    }),
+                );
+            }
+
             return new Response(JSON.stringify({ error: 'unexpected' }), { status: 404 });
         }),
     );
@@ -85,6 +105,7 @@ describe('App', () => {
         const wrapper = mount(App);
         await flushPromises();
 
+        await wrapper.findAll('nav button').find((b) => b.text() === 'brain')!.trigger('click');
         const run = wrapper.findAll('button').find((b) => b.text() === 'Run');
         await run!.trigger('click');
         await flushPromises();
@@ -103,12 +124,31 @@ describe('App', () => {
         const wrapper = mount(App);
         await flushPromises();
 
-        for (const tab of ['stt', 'tts', 'decision', 'pipeline']) {
+        for (const tab of ['brain', 'stt', 'tts', 'decision', 'pipeline', 'chat']) {
             await wrapper.findAll('nav button').find((b) => b.text() === tab)!.trigger('click');
             expect(wrapper.find('.card h2').exists()).toBe(true);
         }
 
-        expect(wrapper.text()).toContain('Voice pipeline');
+        expect(wrapper.text()).toContain('Skynet app');
+        wrapper.unmount();
+    });
+
+    it('sends a chat turn to the app and shows the reply, tool calls and timings', async () => {
+        const wrapper = mount(App);
+        await flushPromises();
+
+        await wrapper.find('.composer textarea').setValue('¿Qué hora es?');
+        await wrapper.findAll('button').find((b) => b.text() === 'Send')!.trigger('click');
+        await flushPromises();
+        await new Promise((r) => setTimeout(r, 20));
+        await flushPromises();
+
+        const sent = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls.find(([url]) => url === '/api/app/chat');
+        expect(JSON.parse(sent![1].body as string)).toMatchObject({ message: '¿Qué hora es?' });
+        expect(wrapper.text()).toContain('Son las diez.');
+        expect(wrapper.text()).toContain('get_current_time');
+        expect(wrapper.text()).toContain('812 ms');
+        expect(wrapper.find('.kind.chat').exists()).toBe(true);
         wrapper.unmount();
     });
 });
