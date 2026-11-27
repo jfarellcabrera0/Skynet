@@ -18,5 +18,47 @@ services:
       timeout: 3s
       retries: 10
 
+  # Optional dev container for the Laravel app (profile: app), for machines
+  # without PHP. `docker compose --profile app up -d` → http://localhost:8000
+  # (APP_PORT=8010 docker compose ... when 8000 is taken).
+  # Values here override .env; the models come from docker/models through its
+  # loopback gateway on the host.
+  app:
+    profiles: [app]
+    build: ./docker/app
+    container_name: skynet-app
+    restart: unless-stopped
+    depends_on:
+      mysql: { condition: service_healthy }
+    environment:
+      APP_URL: http://localhost:${APP_PORT:-8000}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: "3306"
+      BRAIN_URL: http://host.docker.internal:5190/brain
+      STT_URL: http://host.docker.internal:5190/stt
+      TTS_URL: http://host.docker.internal:5190/tts
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OPENCODE_BASE_URL: http://host.docker.internal:4096
+      # Reverb (realtime notifications) needs a PECL extension and its own
+      # process; chat doesn't use it.
+      BROADCAST_CONNECTION: log
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
+    volumes:
+      - .:/app
+      - skynet-app-vendor:/app/vendor
+      - skynet-app-node-modules:/app/node_modules
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/up"]
+      interval: 10s
+      timeout: 5s
+      retries: 60
+      start_period: 60s
+
 volumes:
   skynet-mysql-data:
+  skynet-app-vendor:
+  skynet-app-node-modules:
