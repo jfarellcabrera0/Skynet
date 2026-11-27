@@ -46,13 +46,28 @@ state: dict[str, Any] = {"model": None, "load_seconds": None, "error": None}
 generate_lock = threading.Lock()
 
 
+def local_model_dir(model_id: str) -> str:
+    """Resolve a repo id to its snapshot in the local HF cache.
+
+    qwen-tts loads its processor with `fix_mistral_regex=True`, and transformers
+    then calls the Hub `model_info` API for any non-local path. Handing it a
+    local directory skips that call, so loading needs no network at all.
+    """
+    if os.path.isdir(model_id):
+        return model_id
+
+    from huggingface_hub import snapshot_download
+
+    return snapshot_download(model_id, local_files_only=True)
+
+
 def load_model() -> None:
     from qwen_tts import Qwen3TTSModel
 
     started = time.perf_counter()
     try:
         state["model"] = Qwen3TTSModel.from_pretrained(
-            MODEL_ID,
+            local_model_dir(MODEL_ID),
             device_map=DEVICE,
             dtype=DTYPE,
             attn_implementation="sdpa",

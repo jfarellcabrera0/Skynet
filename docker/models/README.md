@@ -36,7 +36,7 @@ Requirements: Docker with the NVIDIA runtime (Docker Desktop + WSL2 on Windows) 
 ## Privacy model
 
 - The serving containers are attached **only** to the `models` network, declared `internal: true`. They have no route to the internet: a `curl https://huggingface.co` from inside fails with `Could not resolve host`.
-- `HF_HUB_OFFLINE=1` makes the Python services load from the local cache only.
+- `HF_HUB_OFFLINE=1` makes the Python services load from the local cache only. This matters: given a repo id, `qwen-tts` makes transformers call the Hub `model_info` API at load time. `tts-python/server.py` resolves the local snapshot path first so that call never happens.
 - `fetch` is the only container with egress. It downloads weights and never sees user data.
 - Because the network is internal, the services publish no host ports. Reach them through the model lab (`tools/model-lab`) or `docker compose exec <service> curl …`.
 
@@ -46,6 +46,8 @@ Requirements: Docker with the NVIDIA runtime (Docker Desktop + WSL2 on Windows) 
 |---|---|
 | STT, 6 s of Spanish speech | 0.65 s (RTF ≈ 0.11) |
 | TTS, ~6 s of Spanish speech, non-streaming | 1.4–2.4 s (RTF ≈ 0.3) |
+| TTS streaming (`stream_format: "audio"`), ~6.7 s of speech | first audio in 85 ms, done in 1.8 s |
+| `tts-python` (qwen-tts 0.6B, PyTorch, SDPA), ~7.4 s of speech | 17.8 s (RTF ≈ 2.4), no streaming |
 | Brain decode / prefill (Qwen3.5-27B IQ4_XS, 32k ctx) | ~6.5 tok/s / ~55 tok/s |
 | VRAM with everything loaded | ~15.8 of 16.3 GB |
 
