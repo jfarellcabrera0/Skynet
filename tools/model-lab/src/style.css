@@ -1,0 +1,183 @@
+:root {
+    --bg: #0d0f12;
+    --panel: #15181d;
+    --panel-2: #1b1f26;
+    --line: #262b34;
+    --text: #e6e8eb;
+    --muted: #8a919c;
+    --accent: #ff5a3c;
+    --ok: #3ddc97;
+    --warn: #f5b942;
+    --bad: #ff5d6c;
+    --brain: #7aa2ff;
+    --stt: #3ddc97;
+    --tts: #f5b942;
+    --decision: #c792ea;
+    --mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color-scheme: dark;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.5 var(--sans);
+}
+
+button,
+input,
+select,
+textarea {
+    font: inherit;
+    color: inherit;
+}
+
+textarea,
+input[type='text'],
+input[type='number'],
+select {
+    width: 100%;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 8px 10px;
+    outline: none;
+}
+
+textarea:focus,
+input:focus,
+select:focus {
+    border-color: var(--accent);
+}
+
+textarea {
+    resize: vertical;
+    font-family: var(--mono);
+    font-size: 13px;
+}
+
+button {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 7px 14px;
+    cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+    border-color: var(--muted);
+}
+
+button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #111;
+    font-weight: 600;
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+button.recording {
+    background: var(--bad);
+    border-color: var(--bad);
+    color: #111;
+}
+
+label {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 4px;
+}
+
+.row {
+    display: flex;
+    gap: 10px;
+    align-items: end;
+    flex-wrap: wrap;
+}
+
+.row > * {
+    flex: 1 1 140px;
+}
+
+.row > button,
+.row > .shrink {
+    flex: 0 0 auto;
+}
+
+.stack > * + * {
+    margin-top: 12px;
+}
+
+.card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+}
+
+.muted {
+    color: var(--muted);
+}
+
+.mono {
+    font-family: var(--mono);
+}
+
+.error {
+    color: var(--bad);
+    font-family: var(--mono);
+    font-size: 13px;
+    white-space: pre-wrap;
+}
+
+.output {
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    padding: 10px 12px;
+    white-space: pre-wrap;
+    font-size: 14px;
+    min-height: 48px;
+    max-height: 420px;
+    overflow: auto;
+}
+
+.output.reasoning {
+    color: var(--muted);
+    font-size: 13px;
+    border-style: dashed;
+}
+
+h2 {
+    font-size: 15px;
+    margin: 0 0 12px;
+}
+
+h3 {
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin: 0 0 8px;
+}
+
+details > summary {
+    cursor: pointer;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+audio {
+    width: 100%;
+}

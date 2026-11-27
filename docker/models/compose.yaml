@@ -36,6 +36,8 @@ networks:
   models:
     internal: true
   egress: {}
+  # The lab's own network, so it can publish a host port (internal networks cannot).
+  lab: {}
 
 volumes:
   cuda-cache:
@@ -162,4 +164,21 @@ services:
     volumes:
       - ${MODELS_DIR:-./data}/hf:/models/hf
     networks: [models]
+    restart: unless-stopped
+
+  # Dev console: test each model and see TTFT, tok/s, RTF, VRAM and CPU usage.
+  # The only way into the stack from the host, published on loopback only.
+  lab:
+    build: ../../tools/model-lab
+    <<: *gpu # only for nvidia-smi (utilization/VRAM); it allocates no GPU memory
+    environment:
+      LAB_STT_MODEL: ${WHISPER_FILE}
+      LAB_TTS_MODEL: ${TTS_FILE}
+    ports:
+      - "127.0.0.1:${LAB_PORT:-5180}:5180"
+    volumes:
+      # Per-container CPU/RAM via the Docker Engine API. Read-only use, but the
+      # socket is root-equivalent: remove this line to drop container stats.
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks: [models, lab]
     restart: unless-stopped
