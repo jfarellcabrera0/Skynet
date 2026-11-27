@@ -30,3 +30,7 @@ yarn-error.log
 
 # Local Obsidian vault (privacy: personal interview data must never be committed).
 /main_obsidian/
+
+# Local model stack: per-machine config and downloaded weights.
+/docker/models/.env
+/docker/models/data/

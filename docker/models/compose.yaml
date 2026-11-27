@@ -1,0 +1,165 @@
+# Local model stack for Skynet: brain (LLM), STT, TTS and decision engine.
+#
+#   cp docker/models/.env.example docker/models/.env
+#   docker compose -f docker/models/compose.yaml --profile fetch run --rm fetch   # download weights once
+#   docker compose -f docker/models/compose.yaml up -d
+#
+# Privacy: every serving container sits only on the `models` network, which is
+# `internal` (no route to the internet). Only the one-off `fetch` container has
+# egress, and it never sees user data. See docker/models/README.md.
+name: skynet-models
+
+x-gpu: &gpu
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: all
+            capabilities: [gpu]
+
+# The prebuilt CUDA kernels may not cover the GPU (e.g. Blackwell sm_120), in
+# which case the driver JIT-compiles PTX on first use (whisper: ~2 min on the
+# first request). Persisting the JIT cache pays that cost once, not per restart.
+x-cuda-cache: &cuda-cache
+  CUDA_CACHE_PATH: /cuda-cache
+  CUDA_CACHE_MAXSIZE: "4294967296"
+
+x-llama-health: &llama-health
+  test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+  interval: 10s
+  timeout: 5s
+  retries: 60
+  start_period: 30s
+
+networks:
+  models:
+    internal: true
+  egress: {}
+
+volumes:
+  cuda-cache:
+
+services:
+  # One-off weight downloader (profile: fetch). The only container with internet access.
+  fetch:
+    profiles: [fetch]
+    build: ./fetch
+    environment:
+      BRAIN_REPO: ${BRAIN_REPO}
+      BRAIN_FILE: ${BRAIN_FILE}
+      WHISPER_REPO: ${WHISPER_REPO}
+      WHISPER_FILE: ${WHISPER_FILE}
+      TTS_REPO: ${TTS_REPO}
+      TTS_FILE: ${TTS_FILE}
+      TTS_MMPROJ: ${TTS_MMPROJ}
+      TTS_PY_MODEL: ${TTS_PY_MODEL}
+    volumes:
+      - ${MODELS_DIR:-./data}:/models
+    networks: [egress]
+
+  # Speech-to-text: whisper.cpp server (OpenAI Whisper large-v3, ggml).
+  stt:
+    image: ${WHISPER_CPP_IMAGE:-ghcr.io/ggml-org/whisper.cpp:main-cuda}
+    <<: *gpu
+    entrypoint: ["/app/build/bin/whisper-server"]
+    command: >
+      --model /models/${WHISPER_FILE}
+      --host 0.0.0.0 --port 8080
+      --language ${WHISPER_LANG:-es}
+      --threads ${WHISPER_THREADS:-4}
+      --convert
+    environment: *cuda-cache
+    volumes:
+      - ${MODELS_DIR:-./data}/gguf:/models:ro
+      - cuda-cache:/cuda-cache
+    networks: [models]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  # Text-to-speech: llama-server with Qwen3-TTS (1.7B Base, voice cloning from a reference clip).
+  tts:
+    image: ${LLAMA_CPP_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    <<: *gpu
+    command: >
+      --model /models/${TTS_FILE}
+      --mmproj /models/${TTS_MMPROJ}
+      --alias tts
+      --host 0.0.0.0 --port 8080
+      --tts-lang ${TTS_LANG:-es}
+      --ctx-size ${TTS_CTX:-8192}
+      --n-gpu-layers 999 --fit off
+      --parallel 1
+    environment: *cuda-cache
+    volumes:
+      - ${MODELS_DIR:-./data}/gguf:/models:ro
+      - cuda-cache:/cuda-cache
+    networks: [models]
+    restart: unless-stopped
+    healthcheck: *llama-health
+
+  # Brain: llama-server with the main LLM. Starts after STT and TTS so that
+  # `--fit` sizes its GPU offload to the VRAM they leave free.
+  brain:
+    image: ${LLAMA_CPP_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
+    <<: *gpu
+    command: >
+      --model /models/${BRAIN_FILE}
+      --alias ${BRAIN_ALIAS:-brain}
+      --host 0.0.0.0 --port 8080
+      --ctx-size ${BRAIN_CTX:-32768}
+      --fit on --fit-target ${BRAIN_FIT_TARGET_MIB:-768}
+      --flash-attn on
+      --cache-type-k ${BRAIN_KV_TYPE:-q8_0} --cache-type-v ${BRAIN_KV_TYPE:-q8_0}
+      --parallel 1
+      --jinja --reasoning-format deepseek
+      --metrics
+      ${BRAIN_EXTRA_ARGS:-}
+    environment: *cuda-cache
+    volumes:
+      - ${MODELS_DIR:-./data}/gguf:/models:ro
+      - cuda-cache:/cuda-cache
+    networks: [models]
+    restart: unless-stopped
+    depends_on:
+      stt: { condition: service_healthy }
+      tts: { condition: service_healthy }
+    healthcheck:
+      <<: *llama-health
+      retries: 120
+
+  # Decision engine: Laya (laya-serve), CPU only.
+  decision:
+    build: ./decision
+    environment:
+      HF_HOME: /models/hf
+      HF_HUB_OFFLINE: "1"
+      LAYA_DEVICE: cpu
+      LAYA_MODELS: ${LAYA_MODELS:-english,multilingual}
+      LAYA_DEFAULT_MODEL: multilingual
+      LAYA_THREADS: ${LAYA_THREADS:-4}
+    volumes:
+      - ${MODELS_DIR:-./data}/hf:/models/hf
+    networks: [models]
+    restart: unless-stopped
+
+  # Alternative TTS for comparison (profile: tts-python): official qwen-tts
+  # package with CustomVoice preset speakers. Not llama.cpp; PyTorch.
+  tts-python:
+    profiles: [tts-python]
+    build: ./tts-python
+    <<: *gpu
+    environment:
+      HF_HOME: /models/hf
+      HF_HUB_OFFLINE: "1"
+      TTS_MODEL: ${TTS_PY_MODEL}
+      TTS_DEFAULT_LANGUAGE: spanish
+    volumes:
+      - ${MODELS_DIR:-./data}/hf:/models/hf
+    networks: [models]
+    restart: unless-stopped
