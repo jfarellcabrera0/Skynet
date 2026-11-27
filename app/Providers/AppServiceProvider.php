@@ -15,6 +15,10 @@ use App\Services\Ollama\OllamaClient;
 use App\Services\Ollama\OllamaEmbedClient;
 use App\Services\Opencode\HttpOpencodeStatusReader;
 use App\Services\Opencode\OpencodeStatusReader;
+use App\Services\Speech\LlamaServerTextToSpeech;
+use App\Services\Speech\SpeechToText;
+use App\Services\Speech\TextToSpeech;
+use App\Services\Speech\WhisperCppSpeechToText;
 use App\Services\Web\Ddg\DdgInstantAnswerReader;
 use App\Services\Web\FallbackWebKnowledgeReader;
 use App\Services\Web\WebKnowledgeReader;
@@ -95,6 +99,12 @@ class AppServiceProvider extends ServiceProvider
         // OpenCode seam: local http via Laravel Http -> Http::fake intercepts
         // directly, so tests bind fakes here (no apiclient Guzzle bypass).
         $this->app->bind(OpencodeStatusReader::class, HttpOpencodeStatusReader::class);
+
+        // Speech seams: whisper.cpp STT and llama-server TTS in docker/models,
+        // via the loopback gateway. Plain Laravel Http, so Http::fake works;
+        // tests bind FakeSpeechToText / FakeTextToSpeech.
+        $this->app->bind(SpeechToText::class, WhisperCppSpeechToText::class);
+        $this->app->bind(TextToSpeech::class, LlamaServerTextToSpeech::class);
     }
 
     /**

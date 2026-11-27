@@ -8,5 +8,9 @@ use Illuminate\Support\Facades\Route;
 Route::post('/chat', [ChatController::class, 'store'])
     ->name('chat.store');
 
+// Local TTS for assistant replies (docker/models); returns audio/wav.
+Route::post('/tts', [ChatController::class, 'speak'])
+    ->name('tts.speak');
+
 Route::get('/chat/history', [ChatController::class, 'history'])
     ->name('chat.history');

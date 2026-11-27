@@ -6,8 +6,18 @@ import AssistantVisualizer from '@/lib/assistant/AssistantVisualizer.vue';
 import { useAssistantState } from '@/lib/assistant/useAssistantState';
 import { GREETING_CHIPS } from '@/lib/voice/greetings';
 import { defaultMic } from '@/lib/voice/mic';
-import { createPiperEngine } from '@/lib/voice/piperAdapter';
-import type { VoiceEngine, WakeWordDetector } from '@/lib/voice/types';
+import {
+    ChatApiError,
+    createServerVoiceEngine,
+    encodeWav,
+    postChatAudio,
+} from '@/lib/voice/serverSpeech';
+import type { ChatTurnResponse } from '@/lib/voice/serverSpeech';
+import type {
+    AudioPost,
+    VoiceEngine,
+    WakeWordDetector,
+} from '@/lib/voice/types';
 import { useVoiceChat } from '@/lib/voice/useVoiceChat';
 import {
     createWhisperService,
@@ -15,23 +25,10 @@ import {
 } from '@/lib/voice/whisperAdapter';
 import { createWhisperWakeWordDetector } from '@/lib/voice/whisperWakeWordDetector';
 
-interface ToolCallTrace {
-    name: string;
-    arguments: Record<string, unknown>;
-    result: Record<string, unknown>;
-}
-
 interface HistoryMessage {
     role: string;
     content: string;
     tool_trace?: unknown[] | null;
-}
-
-interface ChatResponse {
-    reply: string;
-    tool_calls?: ToolCallTrace[];
-    session_id?: string | null;
-    history?: HistoryMessage[];
 }
 
 const SESSION_KEY = 'skynet.voice.session_id';
@@ -52,7 +49,7 @@ function loadSessionId(): string {
 }
 
 const engine = ref<VoiceEngine | null>(null);
-const engineFailed = ref(false);
+const wakeFailed = ref(false);
 const modelProgress = ref(0);
 const textInput = ref('');
 const showFallback = ref(false);
@@ -111,7 +108,7 @@ const chatPost = async (message: string): Promise<string> => {
     });
 
     const payload = (await response.json()) as
-        ChatResponse | { message?: string };
+        ChatTurnResponse | { message?: string };
 
     if (!response.ok) {
         const error = payload as { message?: string };
@@ -121,8 +118,15 @@ const chatPost = async (message: string): Promise<string> => {
         );
     }
 
-    const data = payload as ChatResponse;
+    const data = payload as ChatTurnResponse;
 
+    await applyTurn(data);
+
+    return data.reply;
+};
+
+/** Keep the session and thread in sync with an answered turn. */
+async function applyTurn(data: ChatTurnResponse): Promise<void> {
     if (data.session_id) {
         sessionId.value = data.session_id;
         localStorage.setItem(SESSION_KEY, data.session_id);
@@ -131,8 +135,24 @@ const chatPost = async (message: string): Promise<string> => {
     history.value = data.history ?? [];
     historyHydrated = true;
     await scrollToBottom();
+}
 
-    return data.reply;
+// Recorded speech goes to /chat as audio: the server transcribes it with the
+// local Whisper, then asks the brain, in one request.
+const audioPost: AudioPost = async (audio) => {
+    try {
+        const data = await postChatAudio(encodeWav(audio), sessionId.value);
+
+        await applyTurn(data);
+
+        return { transcript: data.transcript ?? '', reply: data.reply };
+    } catch (e) {
+        if (e instanceof ChatApiError && e.code === 'empty_transcript') {
+            return { transcript: '', reply: '' };
+        }
+
+        throw e;
+    }
 };
 
 const {
@@ -152,6 +172,7 @@ const {
     defaultMic,
     undefined,
     () => wakeDetector.value,
+    audioPost,
 );
 
 // Voice signals for the shared assistant visual state (calling→processing,
@@ -218,46 +239,22 @@ onMounted(() => {
 });
 
 onMounted(async () => {
+    // STT and TTS run on the server (docker/models), so the engine is ready
+    // at once. Only the wake-word detector still needs the in-browser whisper
+    // model, and it loads in the background.
+    engine.value = createServerVoiceEngine();
+
     try {
-        // Real engine wiring: whisper for STT, piper for TTS, exposed through
-        // the single VoiceEngine seam the state machine drives. The same
-        // whisper service (model loaded once) feeds the wake-word detector.
         const whisper = await createWhisperService((progress) => {
             modelProgress.value = progress;
         });
-        const piper = await createPiperEngine();
-
-        engine.value = {
-            transcribe: (audio, language, onProgress) => {
-                const session = whisper.createSession();
-                const segments: string[] = [];
-
-                return (async () => {
-                    for await (const segment of session.streaming(audio, {
-                        language,
-                    })) {
-                        const text = segment.text.trim();
-
-                        if (text.length > 0) {
-                            segments.push(text);
-                        }
-
-                        onProgress?.(100);
-                    }
-
-                    return segments.join(' ').trim();
-                })();
-            },
-            synthesize: (text) => piper.synthesize(text),
-        };
 
         wakeDetector.value = createWhisperWakeWordDetector({
             mic: defaultMic,
             streamText: (audio) => streamWhisperPartials(whisper, audio),
         });
     } catch {
-        engineFailed.value = true;
-        showFallback.value = true;
+        wakeFailed.value = true;
     }
 });
 </script>
@@ -307,7 +304,7 @@ onMounted(async () => {
                             ? 'bg-hud-accent text-hud-base'
                             : 'text-hud-text'
                     "
-                    :disabled="!engine"
+                    :disabled="!wakeDetector"
                     @click="toggleAlwaysListening"
                 >
                     <span
@@ -321,16 +318,21 @@ onMounted(async () => {
                     {{
                         isListening
                             ? 'Always listening: ON'
-                            : 'Always listening: OFF'
+                            : wakeDetector
+                              ? 'Always listening: OFF'
+                              : wakeFailed
+                                ? 'Wake word unavailable'
+                                : `Loading wake word… ${modelProgress}%`
                     }}
                 </button>
 
                 <p v-if="isListening" class="text-xs text-hud-text-dim">
-                    Wake word detection runs fully on-device — your audio never
-                    leaves this device. Your browser shows a recording indicator
-                    while the mic is active, and detection only works while this
-                    tab is open and focused (browsers pause audio in background
-                    tabs).
+                    Wake word detection runs in this browser. What you say after
+                    it is transcribed by the Skynet server on this machine
+                    (local Whisper), never by a third party. Your browser shows
+                    a recording indicator while the mic is active, and detection
+                    only works while this tab is open and focused (browsers
+                    pause audio in background tabs).
                 </p>
             </div>
 
@@ -375,7 +377,7 @@ onMounted(async () => {
                 @mouseup="stop()"
                 @mouseleave="stop()"
             >
-                {{ engine ? status : `Loading engine… ${modelProgress}%` }}
+                {{ engine ? status : 'Starting…' }}
             </button>
 
             <div

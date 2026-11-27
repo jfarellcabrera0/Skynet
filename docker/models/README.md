@@ -33,6 +33,15 @@ docker compose -f docker/models/compose.yaml --profile tts-python up -d tts-pyth
 
 Requirements: Docker with the NVIDIA runtime (Docker Desktop + WSL2 on Windows) and a driver for CUDA 12.8+ (Blackwell GPUs need it).
 
+## Using it from the app
+
+With the stack up, Laravel reaches it through the gateway (`.env`: `BRAIN_URL`, `STT_URL` and `TTS_URL`, all on `127.0.0.1:5190`):
+
+- `POST /chat` with `message` sends the text straight to the brain. With a multipart `audio` file instead, the app transcribes it with Whisper first and runs the same turn on the transcript. The response adds `input` (`text`|`audio`) and `transcript`.
+- `POST /tts` with `{text}` returns `audio/wav` from Qwen3-TTS. Markdown is flattened to speakable text first. Set `TTS_SPEAKER_REF` to a 3-30 s clip for a consistent cloned voice.
+- `/chat` uses the mic button to send audio. `/voice` sends push-to-talk and post-wake-word audio to `/chat` and speaks replies with `/tts`. Wake-word detection itself still runs in the browser.
+- `BRAIN_DRIVER=ollama` switches the brain back to Ollama. Memory recall and the notes index still embed through Ollama. Without it, chat still works and recall is skipped with a warning.
+
 ## Privacy model
 
 - The serving containers are attached **only** to the `models` network, declared `internal: true`. They have no route to the internet: a `curl https://huggingface.co` from inside fails with `Could not resolve host`.
