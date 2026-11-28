@@ -103,6 +103,14 @@ Then set `PUSH_DRIVER=ntfy` and `NTFY_TOKEN` in `.env` and run `php artisan push
 
 The server only listens on `127.0.0.1:2586`. To reach it from the phone over Tailscale, run `tailscale serve --bg --https=8443 http://127.0.0.1:2586` and set `NTFY_PUBLIC_URL` to the address it prints. In the app, add that server under Settings → Users with the `skynet` user, then subscribe to the `skynet` topic. Delivery needs `queue:work` running, because pushes are queued.
 
+## Phone location (OwnTracks)
+
+The Android [OwnTracks](https://owntracks.org) app posts each GPS fix to `POST /ingest/owntracks`. Fixes go into a temporary buffer that visit detection turns into places, visits and trips; raw points are then wiped.
+
+1. Set `OWNTRACKS_PASSWORD` (and optionally `OWNTRACKS_USERNAME`, default `skynet`) in `.env`. With no password, the endpoint refuses everything.
+2. Expose **only that path** to your tailnet, not the whole app: `tailscale serve --bg --https=8444 --set-path=/ingest/owntracks http://127.0.0.1:8010/ingest/owntracks` (use your `APP_PORT`).
+3. In OwnTracks: Preferences → Connection → Mode **HTTP**, URL `https://<your-pc>.<tailnet>.ts.net:8444/ingest/owntracks`, and the username and password from step 1. Under Advanced, a locator interval of 120 s in move mode catches short stops.
+
 ## Voice models
 
 The local STT/TTS models are **gitignored** (`public/models/`) and fetched once by:
