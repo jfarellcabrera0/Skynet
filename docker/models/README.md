@@ -4,7 +4,7 @@ Every model Skynet uses runs on this machine in Docker. No prompt, audio or deci
 
 | Service | Model | Engine | Device | Endpoint (inside the `models` network) |
 |---|---|---|---|---|
-| `brain` | [Qwen3.5-27B](https://huggingface.co/Qwen/Qwen3.5-27B) (IQ4_XS GGUF) | llama.cpp `llama-server` | GPU + CPU offload | `http://brain:8080/v1/chat/completions` (OpenAI-compatible, tool calling via `--jinja`) |
+| `brain` | [Qwen3.5-9B](https://huggingface.co/Qwen/Qwen3.5-9B) (Q6_K GGUF) | llama.cpp `llama-server` | GPU | `http://brain:8080/v1/chat/completions` (OpenAI-compatible, tool calling via `--jinja`) |
 | `stt` | [Whisper large-v3](https://huggingface.co/openai/whisper-large-v3) (q5_0 ggml) | whisper.cpp `whisper-server` | GPU | `http://stt:8080/inference` (multipart `file`) |
 | `tts` | [Qwen3-TTS 12Hz 1.7B Base](https://github.com/QwenLM/Qwen3-TTS) (Q8_0 GGUF) | llama.cpp `llama-server` | GPU | `http://tts:8080/v1/audio/speech` (`stream_format: "audio"` streams) |
 | `decision` | [Laya](https://huggingface.co/convaiinnovations/laya) english + multilingual | `laya-serve` | CPU | `http://decision:8000/v1/systemone` |
@@ -60,10 +60,12 @@ With the stack up, Laravel reaches it through the gateway (`.env`: `BRAIN_URL`, 
 | TTS, ~6 s of Spanish speech, non-streaming | 1.4–2.4 s (RTF ≈ 0.3) |
 | TTS streaming (`stream_format: "audio"`), ~6.7 s of speech | first audio in 85 ms, done in 1.8 s |
 | `tts-python` (qwen-tts 0.6B, PyTorch, SDPA), ~7.4 s of speech | 17.8 s (RTF ≈ 2.4), no streaming |
-| Brain decode / prefill (Qwen3.5-27B IQ4_XS, 32k ctx) | ~6.5 tok/s / ~55 tok/s |
-| VRAM with everything loaded | ~15.8 of 16.3 GB |
+| Brain decode / prefill (Qwen3.5-9B Q6_K, 32k ctx, fully on GPU) | 46–50 tok/s / 900–1600 tok/s |
+| Brain tool call (433-token prompt, 78 tokens out), cold cache | 1.8 s |
+| Previous brain (Qwen3.5-27B IQ4_XS, half on CPU) | 6.5–8.3 tok/s / 55–240 tok/s; same tool call 11–15 s |
+| VRAM, all services idle / peak with STT, TTS and brain all used | ~8.7 / ~14.7 of 16.3 GB |
 
-The brain is the bottleneck. A dense 27B model does not fit in 16 GB next to STT and TTS, so `--fit` keeps part of it on the CPU. To try faster options, change `BRAIN_REPO`/`BRAIN_FILE` (for example a Mixture-of-Experts model with `BRAIN_EXTRA_ARGS=--n-cpu-moe N`), run `fetch brain`, and `up -d brain`. Use the model lab to compare.
+The brain runs entirely on the GPU. A dense model decodes at the speed it can read its weights, so a model that spills to the CPU (like the 27B, which `--fit` splits about half and half) is bandwidth-bound at single-digit tok/s. STT and TTS allocate their working buffers on the first request, so judge free VRAM after using every service, not at idle: about 1.5 GB is left at peak, so Q8_0 (+2 GB) does not fit. To try other options, change `BRAIN_REPO`/`BRAIN_FILE` (for example a Mixture-of-Experts model with `BRAIN_EXTRA_ARGS=--n-cpu-moe N`), run `fetch brain`, and `up -d brain`. Use the model lab to compare.
 
 ## Gotchas
 
