@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Jobs\CheckForNotifications;
 use App\Jobs\IndexObsidianNotes;
+use App\Jobs\ProcessLocation;
 use App\Jobs\ProcessReminders;
 use App\Jobs\RunCollectors;
 use Illuminate\Console\Scheduling\Schedule;
@@ -46,6 +47,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Calendar reminders: plan from the life log, send the due ones.
         $schedule->job(new ProcessReminders)
             ->everyFiveMinutes();
+
+        // Place graph: closed stays in the GPS buffer become visits and
+        // trips, then the used fixes are wiped.
+        $schedule->job(new ProcessLocation)
+            ->everyFifteenMinutes();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [

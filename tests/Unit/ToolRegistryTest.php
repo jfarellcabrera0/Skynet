@@ -94,13 +94,13 @@ it('proves a fourth tool registers with zero orchestrator edits', function () {
         }
     };
 
-    // The container-bound registry ships with the 3 dummy tools + calendar + Gmail + Amazon + web + memory + notes + guardar_nota + opencode + configurar_avisos tools.
+    // The container-bound registry ships with the 3 dummy tools + calendar + Gmail + Amazon + web + memory + notes + guardar_nota + opencode + configurar_avisos + donde_estuve + nombrar_lugar tools.
     $registry = app(ToolRegistry::class);
-    expect(count($registry->all()))->toBe(13);
+    expect(count($registry->all()))->toBe(15);
 
     $registry->register($fourth);
 
-    expect(count($registry->all()))->toBe(14)
+    expect(count($registry->all()))->toBe(16)
         ->and($registry->has('echo_fourth'))->toBeTrue()
         ->and(collect($registry->definitions())->pluck('function.name'))->toContain('echo_fourth');
 });
