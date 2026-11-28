@@ -149,7 +149,11 @@ it('asks once for a workflow with an external step, and marks it broken when a t
     $result = app(ApprovalGate::class)->run($tool, ['dia' => '2026-12-05']);
 
     expect($result['status'])->toBe('pending_approval')
+        ->and($result['resumen'])->toBe('Ejecutar el flujo «cena»: 1) Crear el evento «Cena» el sábado 5 de diciembre a las 21:00 hasta las 22:00')
         ->and($writer->created)->toBe([]);
+
+    // A step's own checks run before the gate asks.
+    expect(fn () => app(ApprovalGate::class)->run($tool, ['dia' => 'mañana']))->toThrow(InvalidArgumentException::class);
 
     app(ApprovalGate::class)->decide(PendingAction::query()->sole(), true, 'push');
 
