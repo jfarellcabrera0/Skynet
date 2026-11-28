@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\Http;
  * AMB timetables. Plain Laravel Http, so Http::fake works. Any failure means
  * "no plan": the estimator falls back to learned trip times.
  *
- * Not yet exercised against a live OTP: check the query against the
- * server's GraphQL schema when the transit profile is first started.
+ * Checked against a live OTP 2.7.0 (2026-11-28): the `plan` query returns
+ * itineraries for this schema. Recheck it when bumping the OTP image.
  */
 class OtpTripPlanner implements TripPlanner
 {
