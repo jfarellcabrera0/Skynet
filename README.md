@@ -87,6 +87,21 @@ Key environment variables (see `.env.example`):
 | `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI` | Google OAuth |
 | `NOTES_VAULT_PATH` | Path to the Obsidian vault (default `main_obsidian/`) |
 | `REVERB_*` | Reverb (realtime notifications) |
+| `PUSH_DRIVER`, `NTFY_*` | Push to the phone through self-hosted ntfy (`null` = off) |
+
+## Push to the phone (ntfy)
+
+Proactive notifications can also go to an Android phone through a self-hosted [ntfy](https://ntfy.sh) server. Use the **F-Droid** build of the ntfy app: it keeps its own connection to your server, with no Firebase.
+
+```bash
+docker compose --profile push up -d ntfy
+docker exec -it skynet-ntfy ntfy user add --role=admin skynet   # asks for a password (used by the phone)
+docker exec skynet-ntfy ntfy token add skynet                   # prints tk_…; put it in NTFY_TOKEN
+```
+
+Then set `PUSH_DRIVER=ntfy` and `NTFY_TOKEN` in `.env` and run `php artisan push:test`.
+
+The server only listens on `127.0.0.1:2586`. To reach it from the phone over Tailscale, run `tailscale serve --bg --https=8443 http://127.0.0.1:2586` and set `NTFY_PUBLIC_URL` to the address it prints. In the app, add that server under Settings → Users with the `skynet` user, then subscribe to the `skynet` topic. Delivery needs `queue:work` running, because pushes are queued.
 
 ## Voice models
 

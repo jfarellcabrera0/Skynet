@@ -18,6 +18,9 @@ use App\Services\Ollama\OllamaClient;
 use App\Services\Ollama\OllamaEmbedClient;
 use App\Services\Opencode\HttpOpencodeStatusReader;
 use App\Services\Opencode\OpencodeStatusReader;
+use App\Services\Push\NtfyPushChannel;
+use App\Services\Push\NullPushChannel;
+use App\Services\Push\PushChannel;
 use App\Services\Speech\LlamaServerTextToSpeech;
 use App\Services\Speech\SpeechToText;
 use App\Services\Speech\TextToSpeech;
@@ -118,6 +121,13 @@ class AppServiceProvider extends ServiceProvider
         // tests bind FakeSpeechToText / FakeTextToSpeech.
         $this->app->bind(SpeechToText::class, WhisperCppSpeechToText::class);
         $this->app->bind(TextToSpeech::class, LlamaServerTextToSpeech::class);
+
+        // Push seam: self-hosted ntfy, or off. Plain Laravel Http, so Http::fake
+        // works; tests bind FakePushChannel.
+        $this->app->bind(PushChannel::class, fn (): PushChannel => match (config('push.driver')) {
+            'ntfy' => $this->app->make(NtfyPushChannel::class),
+            default => $this->app->make(NullPushChannel::class),
+        });
     }
 
     /**
