@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Services\Notes\NotesIndexerService;
+use App\Services\Notes\Vaults;
 use Illuminate\Console\Command;
 
 /**
@@ -17,9 +18,10 @@ class NotesIndex extends Command
 
     public function handle(NotesIndexerService $indexer): int
     {
-        $vault = config('notes.vault_path');
+        $existing = array_filter(Vaults::all(), fn (array $vault): bool => is_dir($vault['path']));
 
-        if (! is_string($vault) || ! is_dir($vault)) {
+        if ($existing === []) {
+            $vault = config('notes.vault_path');
             $this->warn("Vault path not found: {$vault} — nothing indexed.");
 
             return self::SUCCESS;

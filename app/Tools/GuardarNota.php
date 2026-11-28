@@ -4,6 +4,7 @@ namespace App\Tools;
 
 use App\Models\User;
 use App\Services\Notes\NotesIndexerService;
+use App\Services\Notes\Vaults;
 use App\Tools\Contracts\Tool;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -12,7 +13,8 @@ use InvalidArgumentException;
 /**
  * Vault-scoped Obsidian write tool (REQ guardar_nota, D4/D5).
  *
- * Writes an .md note under the vault root (realpath of notes.vault_path),
+ * Writes an .md note under Skynet's own vault (notes.skynet_vault_path; the
+ * owner's personal vault is read-only),
  * slugging the title for the filename. The optional {folder} is a relative
  * sub-path with no leading slash and no `..` segments. Defense-in-depth (D5):
  * rejects `..` and absolute paths in both title and folder, rejects any path
@@ -34,7 +36,7 @@ class GuardarNota implements Tool
 
     public function description(): string
     {
-        return 'Creates a new Markdown note in the user\'s local Obsidian vault. '
+        return 'Creates a new Markdown note in Skynet\'s own local Obsidian vault (never in the user\'s personal vault). '
             .'Call ONLY after the user has explicitly agreed to save the note (for example, '
             .'they said yes to "¿Quieres que apunte en Obsidian lo que has aprendido?"). '
             .'Never call it on ordinary chat, questions, or without explicit consent. '
@@ -92,7 +94,9 @@ class GuardarNota implements Tool
             return ['error' => 'invalid_path'];
         }
 
-        $root = realpath((string) config('notes.vault_path'));
+        // Only Skynet's own vault is writable; the personal vault is read-only.
+        File::ensureDirectoryExists(Vaults::writablePath());
+        $root = realpath(Vaults::writablePath());
 
         if ($root === false || ! File::isDirectory($root)) {
             return ['error' => 'invalid_path'];

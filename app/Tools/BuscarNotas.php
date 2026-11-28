@@ -3,6 +3,7 @@
 namespace App\Tools;
 
 use App\Services\BuscarNotas as BuscarNotasService;
+use App\Services\Notes\Vaults;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -39,6 +40,10 @@ class BuscarNotas implements Tool
                     'type' => 'string',
                     'description' => 'The topic or subject to search for in the user\'s notes',
                 ],
+                'vault' => [
+                    'type' => 'string',
+                    'description' => 'Optional: only search one vault ("main" = the user\'s notes, "skynet" = Skynet\'s own memory and daily notes)',
+                ],
             ],
             'required' => ['tema'],
         ];
@@ -46,7 +51,7 @@ class BuscarNotas implements Tool
 
     /**
      * @param  array<string, mixed>  $args
-     * @return array{results: list<array{path: string, snippet: string, similarity: float}>}
+     * @return array{results: list<array{vault: string, path: string, snippet: string, similarity: float}>}|array{error: string}
      */
     public function execute(array $args): array
     {
@@ -54,10 +59,17 @@ class BuscarNotas implements Tool
             throw new InvalidArgumentException('buscar_notas requires a non-empty string tema argument.');
         }
 
+        $vault = is_string($args['vault'] ?? null) && $args['vault'] !== '' ? $args['vault'] : null;
+
+        if ($vault !== null && ! in_array($vault, Vaults::names(), true)) {
+            return ['error' => 'unknown_vault'];
+        }
+
         $results = $this->buscarNotas->search(
             trim($args['tema']),
             (int) config('notes.top_k'),
             (int) config('notes.char_cap'),
+            $vault,
         );
 
         return ['results' => $results];

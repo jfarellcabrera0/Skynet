@@ -25,9 +25,10 @@ class BuscarNotas
      * Return the top-k most similar indexed chunks to $tema, each trimmed to
      * $charCap. Empty when there is no first user or no indexed rows.
      *
-     * @return list<array{path: string, snippet: string, similarity: float}>
+     * @param  string|null  $vault  only this vault (see Vaults::names()), or all
+     * @return list<array{vault: string, path: string, snippet: string, similarity: float}>
      */
-    public function search(string $tema, int $topK, int $charCap): array
+    public function search(string $tema, int $topK, int $charCap, ?string $vault = null): array
     {
         $user = User::query()->first();
 
@@ -39,12 +40,18 @@ class BuscarNotas
 
         $scored = [];
 
-        foreach ($this->noteIndex->newQuery()->where('user_id', $user->id)->get() as $row) {
+        $rows = $this->noteIndex->newQuery()
+            ->where('user_id', $user->id)
+            ->when($vault !== null, fn ($query) => $query->where('vault', $vault))
+            ->get();
+
+        foreach ($rows as $row) {
             if (! is_array($row->embedding)) {
                 continue;
             }
 
             $scored[] = [
+                'vault' => $row->vault,
                 'path' => $row->path,
                 'snippet' => $row->content,
                 'similarity' => MemoryService::cosine($queryVector, $row->embedding),
@@ -61,6 +68,7 @@ class BuscarNotas
             }
 
             $hits[] = [
+                'vault' => $hit['vault'],
                 'path' => $hit['path'],
                 'snippet' => mb_substr(trim($hit['snippet']), 0, $charCap),
                 'similarity' => $hit['similarity'],

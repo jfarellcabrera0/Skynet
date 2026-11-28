@@ -85,7 +85,9 @@ Key environment variables (see `.env.example`):
 | `OLLAMA_MODEL` | Model name (tool-calling) |
 | `OLLAMA_EMBED_MODEL` | Embedding model for memory/notes (e.g. `nomic-embed-text`) |
 | `GOOGLE_CLIENT_ID/SECRET/REDIRECT_URI` | Google OAuth |
-| `NOTES_VAULT_PATH` | Path to the Obsidian vault (default `main_obsidian/`) |
+| `NOTES_VAULT_PATH` | Your personal Obsidian vault, read-only for Skynet (default `main_obsidian/`) |
+| `SKYNET_VAULT_PATH` | Skynet's own vault, the only one it writes: saved notes, daily notes (default `skynet_memory/`) |
+| `NOTES_EXTRA_VAULTS` | More read-only vaults, as `name=/path;other=/path` |
 | `REVERB_*` | Reverb (realtime notifications) |
 | `PUSH_DRIVER`, `NTFY_*` | Push to the phone through self-hosted ntfy (`null` = off) |
 

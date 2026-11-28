@@ -54,6 +54,8 @@ services:
       - "127.0.0.1:${APP_PORT:-8000}:8000"
     volumes:
       - .:/app
+      # The personal vault is read-only for Skynet, also at the mount level.
+      - ./main_obsidian:/app/main_obsidian:ro
       - skynet-app-vendor:/app/vendor
       - skynet-app-node-modules:/app/node_modules
     healthcheck:
