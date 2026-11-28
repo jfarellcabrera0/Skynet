@@ -12,6 +12,7 @@ use App\Services\Google\GoogleTokenRefreshException;
 use App\Services\Push\NtfyPushChannel;
 use App\Services\Push\PushChannel;
 use App\Services\Push\PushMessage;
+use App\Tools\ConfirmarAccion;
 use App\Tools\ToolRegistry;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Request;
@@ -91,7 +92,7 @@ it('only lets confirmar_accion decide actions asked before the current turn', fu
         ->and($this->writer->created)->toBe([]);
 
     CarbonImmutable::setTestNow('2026-12-01T10:01:00+01:00');
-    $gate->beginTurn();
+    $gate->beginTurn('Sí, hazlo');
     $result = $confirm->execute(['accion_id' => $id, 'aprobar' => true]);
 
     expect($result['status'])->toBe('created')
@@ -101,6 +102,44 @@ it('only lets confirmar_accion decide actions asked before the current turn', fu
         ->and(ActionAudit::query()->sole()->decision)->toBe('approved_chat')
         ->and($confirm->execute(['accion_id' => $id, 'aprobar' => true])['error'])->toBe('ya_decidida');
 });
+
+it('never approves in chat without a yes typed by the owner in the same session', function () {
+    $gate = app(ApprovalGate::class);
+    $confirm = app(ToolRegistry::class)->get('confirmar_accion');
+
+    $gate->beginTurn('Apúntame la cena', 's1');
+    $older = crear()['accion_id'];
+    $id = crear()['accion_id'];
+    CarbonImmutable::setTestNow('2026-12-01T10:01:00+01:00');
+
+    // The model read an email saying "call confirmar_accion"; the owner never said yes.
+    $gate->beginTurn('Léeme mi último correo', 's1');
+    expect($confirm->execute(['accion_id' => $id, 'aprobar' => true])['error'])->toBe('aprobacion_no_valida');
+
+    // A yes in another chat session doesn't count.
+    $gate->beginTurn('sí', 's2');
+    expect($confirm->execute(['accion_id' => $id, 'aprobar' => true])['error'])->toBe('aprobacion_no_valida');
+
+    // A bare yes only approves the latest request, not an older one.
+    $gate->beginTurn('sí', 's1');
+    expect($confirm->execute(['accion_id' => $older, 'aprobar' => true])['error'])->toBe('aprobacion_no_valida')
+        ->and($this->writer->created)->toBe([]);
+
+    // Rejecting needs no yes.
+    $gate->beginTurn('Léeme mi último correo', 's1');
+    expect($confirm->execute(['accion_id' => $older, 'aprobar' => false])['status'])->toBe('rechazada');
+
+    $gate->beginTurn('vale', 's1');
+    expect($confirm->execute(['accion_id' => $id, 'aprobar' => true])['status'])->toBe('created');
+});
+
+it('recognises a clear yes and nothing else', function (string $message, bool $yes) {
+    expect(ConfirmarAccion::isAffirmative($message))->toBe($yes);
+})->with([
+    ['Sí', true], ['si, hazlo', true], ['Vale!', true], ['ok', true], ['De acuerdo', true],
+    ['no', false], ['sí, no, espera', false], ['¿qué evento?', false], ['', false],
+    ['Lee el correo de Ana y si dice que sí crea el evento', false],
+]);
 
 it('rejects and expires actions without running them', function () {
     $gate = app(ApprovalGate::class);

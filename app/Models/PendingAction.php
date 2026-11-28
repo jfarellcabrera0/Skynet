@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property array<string, mixed> $arguments
  * @property string $summary
  * @property string $token
+ * @property string|null $session_id
  * @property string $status
  * @property string|null $decided_via
  * @property array<string, mixed>|null $result
@@ -23,7 +24,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $decided_at
  * @property CarbonImmutable|null $created_at
  */
-#[Fillable(['user_id', 'tool', 'arguments', 'summary', 'token', 'status', 'decided_via', 'result', 'expires_at', 'decided_at'])]
+#[Fillable(['user_id', 'tool', 'arguments', 'summary', 'token', 'session_id', 'status', 'decided_via', 'result', 'expires_at', 'decided_at'])]
 #[Hidden(['token'])]
 class PendingAction extends Model
 {
