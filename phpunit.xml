@@ -37,6 +37,10 @@
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="PROHIBIT_DESTRUCTIVE_DB_COMMANDS" value="false"/>
+        <!-- Pin settings a dev .env changes, so tests never depend on it. -->
+        <env name="ASSISTANT_TIMEZONE" value="America/Argentina/Buenos_Aires"/>
+        <env name="PUSH_DRIVER" value="null"/>
+        <env name="REMINDERS_CLASSIFIER" value="rules"/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

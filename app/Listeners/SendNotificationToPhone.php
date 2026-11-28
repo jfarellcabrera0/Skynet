@@ -46,6 +46,7 @@ class SendNotificationToPhone implements ShouldQueue
             tags: match ($type) {
                 'calendar_event' => ['calendar'],
                 'package_update' => ['package'],
+                'event_reminder' => ['bell'],
                 default => [],
             },
         );

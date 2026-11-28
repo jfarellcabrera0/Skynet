@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Jobs\CheckForNotifications;
 use App\Jobs\IndexObsidianNotes;
+use App\Jobs\ProcessReminders;
 use App\Jobs\RunCollectors;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
@@ -41,6 +42,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // into the append-only observations table.
         $schedule->job(new RunCollectors)
             ->everyFifteenMinutes();
+
+        // Calendar reminders: plan from the life log, send the due ones.
+        $schedule->job(new ProcessReminders)
+            ->everyFiveMinutes();
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [
