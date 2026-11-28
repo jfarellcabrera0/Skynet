@@ -32,6 +32,17 @@ return [
         'connect_timeout' => (int) env('NTFY_CONNECT_TIMEOUT', 3),
     ],
 
+    /*
+    | Notification budget (over-notifying is how these systems fail):
+    | non-urgent pushes wait for the end of quiet hours, and stop going to the
+    | phone once the daily cap is reached (they stay in the app). Urgent kinds
+    | always go out at once. Each "No me sirve" tap lowers that kind's
+    | priority for 30 days.
+    */
+    'quiet_hours' => env('PUSH_QUIET_HOURS', '23:00-08:00'),
+    'daily_cap' => (int) env('PUSH_DAILY_CAP', 20),
+    'urgent_types' => env('PUSH_URGENT_TYPES', 'calendar_event,leave_alert'),
+
     // ntfy caps a message at 4096 bytes; keep pushes short for a lock screen.
     'title_char_cap' => (int) env('PUSH_TITLE_CHAR_CAP', 120),
     'body_char_cap' => (int) env('PUSH_BODY_CHAR_CAP', 1000),

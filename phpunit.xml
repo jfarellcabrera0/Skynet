@@ -46,6 +46,7 @@
         <env name="SKYNET_VAULT_PATH" value="storage/framework/testing/no_skynet_vault"/>
         <env name="NOTES_EXTRA_VAULTS" value=""/>
         <env name="DAILY_NOTE_SUMMARY" value="false"/>
+        <env name="PUSH_QUIET_HOURS" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>

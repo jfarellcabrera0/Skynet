@@ -135,6 +135,10 @@ When a turn chains two or more tools successfully, Skynet offers: "¿Quieres que
 
 Every night (03:30 by default, `DAILY_NOTE_HOUR`) Skynet writes yesterday's note into its own vault: `Daily/YYYY-MM-DD.md` with the day's events, places, trips, reminders sent and what you asked in chat, plus a short summary by the local brain (`DAILY_NOTE_SUMMARY=false` to skip it). Each place visited gets a `Lugares/<name>.md` note. Notes link back to the rows they came from in their frontmatter, and the vault is kept under local git (no remote), so a rewritten note never loses its previous text. Run `php artisan daily-note:write [YYYY-MM-DD]` to write one now.
 
+### Notification budget
+
+Pushes that can wait (reminders days ahead, package updates) are held during quiet hours (`PUSH_QUIET_HOURS`, default `23:00-08:00`) and stop going to the phone after `PUSH_DAILY_CAP` (20) a day; they still show in the app. An event starting within the hour and "time to leave" always go through (`PUSH_URGENT_TYPES`). Each push has a **No me sirve** button: every tap lowers that kind of notification's priority for 30 days, down to silent. The button goes through the same `/approvals` path as the approval buttons.
+
 ## Phone location (OwnTracks)
 
 The Android [OwnTracks](https://owntracks.org) app posts each GPS fix to `POST /ingest/owntracks`. Fixes go into a temporary buffer that visit detection turns into places, visits and trips; raw points are then wiped.

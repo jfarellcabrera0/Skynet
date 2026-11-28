@@ -3,6 +3,7 @@
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\OwntracksController;
+use App\Http\Controllers\PushFeedbackController;
 use Illuminate\Support\Facades\Route;
 
 // Stateless sync JSON contract (Fase 0): transport layer only — swappable to
@@ -27,3 +28,9 @@ Route::post('/ingest/owntracks', [OwntracksController::class, 'store'])
 Route::post('/approvals/{token}/{decision}', [ApprovalController::class, 'decide'])
     ->where(['token' => '[A-Za-z0-9]{48}', 'decision' => 'approve|reject'])
     ->name('approvals.decide');
+
+// "No me sirve" button on pushes. Under /approvals so it shares the one path
+// already exposed to the phone; the one-time token is the credential.
+Route::post('/approvals/feedback/{token}', [PushFeedbackController::class, 'notUseful'])
+    ->where('token', '[A-Za-z0-9]{48}')
+    ->name('push.feedback');
