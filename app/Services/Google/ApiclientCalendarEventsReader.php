@@ -13,7 +13,7 @@ use Google\Service\Exception as GoogleServiceException;
 class ApiclientCalendarEventsReader implements CalendarEventsReader
 {
     /** Server-side field trimming keeps event payload out of the LLM context. */
-    public const FIELDS = 'items(summary,start,end,location)';
+    public const FIELDS = 'items(id,summary,start,end,location)';
 
     public function __construct(private readonly GoogleClientFactory $factory) {}
 
@@ -47,7 +47,7 @@ class ApiclientCalendarEventsReader implements CalendarEventsReader
      * claims non-nullable returns while unset fields resolve to null at
      * runtime; offsetGet yields mixed and is narrowed explicitly below.
      *
-     * @return array{title: string, start: string|null, end: string|null, all_day: bool, location: string|null}
+     * @return array{id: string|null, title: string, start: string|null, end: string|null, all_day: bool, location: string|null}
      */
     public static function mapEvent(Event $event): array
     {
@@ -56,6 +56,7 @@ class ApiclientCalendarEventsReader implements CalendarEventsReader
         $startDateTime = self::text($start, 'dateTime');
 
         return [
+            'id' => self::text($event, 'id'),
             'title' => self::text($event, 'summary') ?? '',
             'start' => $startDateTime ?? self::text($start, 'date'),
             'end' => self::text($end, 'dateTime') ?? self::text($end, 'date'),

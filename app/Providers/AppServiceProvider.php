@@ -2,6 +2,9 @@
 
 namespace App\Providers;
 
+use App\Observations\CollectorRegistry;
+use App\Observations\Collectors\CalendarCollector;
+use App\Observations\Collectors\ConversationCollector;
 use App\Services\Brain\ChatModel;
 use App\Services\Brain\LlamaServerChatClient;
 use App\Services\Gmail\ApiclientGmailMessagesReader;
@@ -67,6 +70,16 @@ class AppServiceProvider extends ServiceProvider
             return $registry;
         });
 
+        // Life-log collectors run by the RunCollectors sweep and
+        // `php artisan observations:collect`.
+        $this->app->singleton(CollectorRegistry::class, function (): CollectorRegistry {
+            $registry = new CollectorRegistry;
+            $registry->register($this->app->make(CalendarCollector::class));
+            $registry->register($this->app->make(ConversationCollector::class));
+
+            return $registry;
+        });
+
         // Brain seam: llama-server (docker/models, via the loopback gateway) or
         // Ollama. Both use Laravel Http, so Http::fake intercepts either.
         $this->app->bind(ChatModel::class, fn (): ChatModel => match (config('brain.driver')) {
@@ -122,8 +135,10 @@ class AppServiceProvider extends ServiceProvider
     {
         Date::use(CarbonImmutable::class);
 
+        // The dev database holds the real life log until the home server
+        // exists, so destructive migrate commands are blocked by default.
         DB::prohibitDestructiveCommands(
-            app()->isProduction(),
+            app()->isProduction() || (bool) config('observations.prohibit_destructive_commands'),
         );
 
         Password::defaults(fn (): ?Password => app()->isProduction()

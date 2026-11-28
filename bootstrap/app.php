@@ -3,6 +3,7 @@
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Jobs\CheckForNotifications;
 use App\Jobs\IndexObsidianNotes;
+use App\Jobs\RunCollectors;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -34,6 +35,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Fase 5+ scheduled indexer: re-vectorize the local Obsidian vault on
         // the same 15-min tick. Incremental (hash-cheap) so cost stays flat.
         $schedule->job(new IndexObsidianNotes)
+            ->everyFifteenMinutes();
+
+        // Life-log sweep: every registered collector records what it sees
+        // into the append-only observations table.
+        $schedule->job(new RunCollectors)
             ->everyFifteenMinutes();
     })
     ->withMiddleware(function (Middleware $middleware): void {

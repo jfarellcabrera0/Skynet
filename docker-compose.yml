@@ -3,6 +3,9 @@ services:
     image: mysql:8.4
     container_name: skynet-mysql
     restart: unless-stopped
+    # Binary logging is on by default; this lets the non-SUPER app user create
+    # the triggers that keep the observations table append-only.
+    command: ["--log-bin-trust-function-creators=1"]
     environment:
       MYSQL_DATABASE: skynet
       MYSQL_USER: skynet

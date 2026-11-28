@@ -11,7 +11,9 @@ interface CalendarEventsReader
     /**
      * @param  string  $timeMinAtom  Offset-aware ATOM lower bound
      * @param  string  $timeMaxAtom  Offset-aware ATOM upper bound
-     * @return list<array{title: string, start: string, end: string|null, all_day: bool, location: string|null}>
+     *                               The id is the Google event id (stable across edits); consumers that
+     *                               hand events to the model drop it to save context.
+     * @return list<array{id?: string|null, title: string, start: string|null, end: string|null, all_day: bool, location: string|null}>
      *
      * @throws GoogleTokenRefreshException no connection or dead grant
      * @throws GoogleApiException transport / Google API failure

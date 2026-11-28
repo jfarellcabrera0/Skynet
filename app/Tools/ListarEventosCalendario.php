@@ -67,6 +67,14 @@ class ListarEventosCalendario implements Tool
             return ['error' => 'google_not_connected'];
         }
 
-        return ['events' => array_slice($events, 0, self::MAX_EVENTS)];
+        // The Google id is for the life log, not the model: drop it to save context.
+        $events = array_slice($events, 0, self::MAX_EVENTS);
+
+        foreach ($events as $index => $event) {
+            unset($event['id']);
+            $events[$index] = $event;
+        }
+
+        return ['events' => $events];
     }
 }
