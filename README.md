@@ -127,6 +127,10 @@ docker compose --profile transit up -d otp
 
 Then set `OTP_BASE_URL=http://otp:8080` (from the app container). Re-run the download and build weekly to refresh timetables.
 
+## Workflows
+
+When a turn chains two or more tools successfully, Skynet offers: "¿Quieres que lo guarde como flujo para tenerlo siempre listo?" (folded into "¿Quieres saber algo más?" when that's asked too). Say yes and it saves the turn's tool calls as a recipe, with the values that should change as parameters (for example the destination). Each saved workflow becomes a tool, `flujo_<name>`: next time one call replays the whole chain, without re-planning. A workflow with an external step asks for approval once, as a whole. A Markdown copy lives in Skynet's vault under `Flujos/`. If a tool it uses disappears, the workflow is marked broken and stops being offered. At most `WORKFLOWS_MAX_TOOLS` (8) are exposed at once, most used first.
+
 ## Daily notes
 
 Every night (03:30 by default, `DAILY_NOTE_HOUR`) Skynet writes yesterday's note into its own vault: `Daily/YYYY-MM-DD.md` with the day's events, places, trips, reminders sent and what you asked in chat, plus a short summary by the local brain (`DAILY_NOTE_SUMMARY=false` to skip it). Each place visited gets a `Lugares/<name>.md` note. Notes link back to the rows they came from in their frontmatter, and the vault is kept under local git (no remote), so a rewritten note never loses its previous text. Run `php artisan daily-note:write [YYYY-MM-DD]` to write one now.

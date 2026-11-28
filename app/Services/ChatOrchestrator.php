@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Brain\ChatModel;
 use App\Services\Ollama\OllamaConnectionException;
 use App\Tools\ToolRegistry;
+use App\Workflows\WorkflowRecorder;
 use Illuminate\Support\Facades\Log;
 
 /**
@@ -61,6 +62,7 @@ class ChatOrchestrator
         private readonly MemoryService $memory,
         private readonly ConversationService $conversations,
         private readonly ApprovalGate $gate,
+        private readonly WorkflowRecorder $workflows,
     ) {}
 
     /**
@@ -134,6 +136,11 @@ class ChatOrchestrator
                 }
 
                 $reply = $this->finalReply($response['content']);
+
+                // A successful multi-tool turn: offer to save it as a workflow.
+                if ($user !== null) {
+                    $reply = $this->workflows->maybeOffer($user, $conversation->session_id, $trace, $reply);
+                }
 
                 if ($conversation !== null) {
                     $this->conversations->append($conversation, 'assistant', $reply, $trace ?: null);
