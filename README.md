@@ -127,6 +127,17 @@ docker compose --profile transit up -d otp
 
 Then set `OTP_BASE_URL=http://otp:8080` (from the app container). Re-run the download and build weekly to refresh timetables.
 
+## Backups
+
+Memory is append-only, so a dead disk is the only way to lose it. The `backup` service (started with the rest of `docker compose up -d`) writes a consistent MySQL dump and a tarball of Skynet's vault (with its git history) every night at `BACKUP_HOUR` (4 am) into `BACKUP_DIR` (default `./backups/`, gitignored; **point it at another disk**). Dailies older than `BACKUP_KEEP_DAYS` (30) are rotated out; the one from the 1st of each month is kept for good. `docker compose run --rm backup --now` takes one immediately.
+
+To restore:
+
+```bash
+gzip -dc backups/skynet-db-YYYY-MM-DD.sql.gz | docker exec -i skynet-mysql mysql -uroot -proot skynet
+tar -xzf backups/skynet-vault-YYYY-MM-DD.tar.gz -C skynet_memory
+```
+
 ## Workflows
 
 When a turn chains two or more tools successfully, Skynet offers: "¿Quieres que lo guarde como flujo para tenerlo siempre listo?" (folded into "¿Quieres saber algo más?" when that's asked too). Say yes and it saves the turn's tool calls as a recipe, with the values that should change as parameters (for example the destination). Each saved workflow becomes a tool, `flujo_<name>`: next time one call replays the whole chain, without re-planning. A workflow with an external step asks for approval once, as a whole. A Markdown copy lives in Skynet's vault under `Flujos/`. If a tool it uses disappears, the workflow is marked broken and stops being offered. At most `WORKFLOWS_MAX_TOOLS` (8) are exposed at once, most used first.

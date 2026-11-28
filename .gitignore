@@ -39,3 +39,6 @@ yarn-error.log
 
 # OpenTripPlanner data (OSM extract, GTFS feeds, built graph)
 /docker/transit/data/
+
+# Database and vault backups (docker compose backup service)
+/backups/

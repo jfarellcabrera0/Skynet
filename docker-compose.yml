@@ -21,6 +21,26 @@ services:
       timeout: 3s
       retries: 10
 
+  # Nightly backups of the database and Skynet's vault (see
+  # docker/backup/backup.sh). Point BACKUP_DIR at another disk; restore steps
+  # are in the README. `docker compose run --rm backup --now` runs one now.
+  backup:
+    image: mysql:8.4
+    container_name: skynet-backup
+    restart: unless-stopped
+    depends_on:
+      mysql: { condition: service_healthy }
+    entrypoint: ["bash", "/backup.sh"]
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      TZ: ${ASSISTANT_TIMEZONE:-Europe/Madrid}
+      BACKUP_HOUR: ${BACKUP_HOUR:-4}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-30}
+    volumes:
+      - ./docker/backup/backup.sh:/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./skynet_memory:/vault:ro
+
   # Optional dev container for the Laravel app (profile: app), for machines
   # without PHP. `docker compose --profile app up -d` → http://localhost:8000
   # (APP_PORT=8010 docker compose ... when 8000 is taken).
