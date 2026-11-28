@@ -36,3 +36,6 @@ yarn-error.log
 # Local model stack: per-machine config and downloaded weights.
 /docker/models/.env
 /docker/models/data/
+
+# OpenTripPlanner data (OSM extract, GTFS feeds, built graph)
+/docker/transit/data/

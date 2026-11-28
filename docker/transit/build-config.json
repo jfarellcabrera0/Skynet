@@ -1,0 +1,5 @@
+{
+  "transitServiceStart": "-P1M",
+  "transitServiceEnd": "P3M",
+  "osmDefaults": { "timeZone": "Europe/Madrid" }
+}

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Http;
  * Plain Laravel Http, so Http::fake works. Any failure means "no name": a
  * place can always be named later.
  */
-class NominatimReverseGeocoder implements ReverseGeocoder
+class NominatimReverseGeocoder implements ForwardGeocoder, ReverseGeocoder
 {
     public function lookup(float $lat, float $lon): ?array
     {
@@ -52,6 +52,32 @@ class NominatimReverseGeocoder implements ReverseGeocoder
             'name' => mb_substr($name, 0, 255),
             'category' => is_string($data['type'] ?? null) ? mb_substr($data['type'], 0, 64) : null,
             'address' => is_string($data['display_name'] ?? null) ? mb_substr($data['display_name'], 0, 500) : null,
+        ];
+    }
+
+    public function search(string $query): ?array
+    {
+        $base = rtrim((string) config('location.nominatim.base_url'), '/');
+
+        try {
+            $response = Http::connectTimeout(3)
+                ->timeout((int) config('location.nominatim.timeout', 10))
+                ->acceptJson()
+                ->get($base.'/search', ['format' => 'jsonv2', 'q' => mb_substr($query, 0, 200), 'limit' => 1, 'accept-language' => 'es']);
+        } catch (\Throwable) {
+            return null;
+        }
+
+        $hit = $response->json('0');
+
+        if ($response->failed() || ! is_array($hit) || ! is_numeric($hit['lat'] ?? null) || ! is_numeric($hit['lon'] ?? null)) {
+            return null;
+        }
+
+        return [
+            'lat' => (float) $hit['lat'],
+            'lon' => (float) $hit['lon'],
+            'name' => is_string($hit['display_name'] ?? null) ? mb_substr($hit['display_name'], 0, 255) : $query,
         ];
     }
 }

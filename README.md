@@ -113,6 +113,20 @@ Every tool declares an effect: read, internal (Skynet's own memory) or external 
 - Pre-approve calls that shouldn't ask with `APPROVALS_PREAPPROVED`, e.g. `crear_evento:calendario=primary`.
 - `crear_evento` needs the `calendar.events` Google scope: connections made before it was added must reconnect at `/connect`.
 
+## Travel times and "time to leave"
+
+`planificar_ruta` ("¿a qué hora salgo para llegar a la oficina a las 9?") and the "time to leave" pushes for upcoming events with a location estimate trips from, in order: the median of **your own past trips** between the same places (from the place graph), a local **OpenTripPlanner**, or a rough distance-based guess. The push goes out a few minutes before you need to leave.
+
+To add the planner (optional; routing runs entirely on the PC):
+
+```bash
+TMB_APP_ID=… TMB_APP_KEY=… bash scripts/transit/download-feeds.sh   # TMB is optional (free key at developer.tmb.cat)
+docker compose --profile transit run --rm otp-build                  # builds the graph once (~6 GB RAM)
+docker compose --profile transit up -d otp
+```
+
+Then set `OTP_BASE_URL=http://otp:8080` (from the app container). Re-run the download and build weekly to refresh timetables.
+
 ## Daily notes
 
 Every night (03:30 by default, `DAILY_NOTE_HOUR`) Skynet writes yesterday's note into its own vault: `Daily/YYYY-MM-DD.md` with the day's events, places, trips, reminders sent and what you asked in chat, plus a short summary by the local brain (`DAILY_NOTE_SUMMARY=false` to skip it). Each place visited gets a `Lugares/<name>.md` note. Notes link back to the rows they came from in their frontmatter, and the vault is kept under local git (no remote), so a rewritten note never loses its previous text. Run `php artisan daily-note:write [YYYY-MM-DD]` to write one now.
