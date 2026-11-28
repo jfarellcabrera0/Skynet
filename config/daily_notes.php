@@ -15,4 +15,7 @@ return [
     // Chat messages listed per day.
     'max_messages' => (int) env('DAILY_NOTE_MAX_MESSAGES', 15),
 
+    // Emails listed per day (sender and subject only).
+    'max_emails' => (int) env('DAILY_NOTE_MAX_EMAILS', 15),
+
 ];

@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Visit;
 use App\Observations\Collectors\CalendarCollector;
 use App\Observations\Collectors\ConversationCollector;
+use App\Observations\Collectors\GmailCollector;
 use App\Services\Brain\ChatModel;
 use App\Services\Notes\SkynetVault;
 use Carbon\CarbonImmutable;
@@ -56,6 +57,10 @@ class DailyNoteWriter
             ->where('kind', 'user_message')
             ->whereBetween('occurred_at', [$start, $end])
             ->orderBy('occurred_at')->get();
+        $emails = Observation::query()->where('user_id', $user->id)
+            ->where('source', GmailCollector::NAME)
+            ->whereBetween('occurred_at', [$start, $end])
+            ->orderBy('occurred_at')->get();
         $tools = $this->toolsUsed($user, $start, $end);
         $reminders = Reminder::query()->where('user_id', $user->id)->where('status', Reminder::SENT)
             ->whereBetween('sent_at', [$start, $end])->orderBy('sent_at')->get();
@@ -79,6 +84,13 @@ class DailyNoteWriter
                 $t->distance_m / 1000,
             ))->all(),
             'Avisos enviados' => $reminders->map(fn (Reminder $r): string => '- '.$r->title.': '.$r->body)->all(),
+            'Correo' => $emails->take((int) config('daily_notes.max_emails', 15))
+                ->map(fn (Observation $e): string => sprintf(
+                    '- %s %s — %s',
+                    $e->occurred_at->setTimezone($timezone)->format('H:i'),
+                    Str::limit(self::oneLine((string) ($e->payload['from'] ?? '')), 60),
+                    Str::limit(self::oneLine((string) ($e->payload['subject'] ?? '')), 100),
+                ))->all(),
             'Conversaciones' => $messages->take((int) config('daily_notes.max_messages', 15))
                 ->map(fn (Observation $m): string => sprintf(
                     '- %s %s',
@@ -97,7 +109,7 @@ class DailyNoteWriter
             'type' => 'daily',
             'date' => $day->toDateString(),
             'generated_by' => 'skynet',
-            'observations' => $events->pluck('id')->merge($messages->pluck('id'))->values()->all(),
+            'observations' => $events->pluck('id')->merge($emails->pluck('id'))->merge($messages->pluck('id'))->values()->all(),
             'visits' => $visits->pluck('id')->all(),
             'trips' => $trips->pluck('id')->all(),
         ];

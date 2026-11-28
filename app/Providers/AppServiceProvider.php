@@ -7,6 +7,7 @@ use App\Models\Workflow;
 use App\Observations\CollectorRegistry;
 use App\Observations\Collectors\CalendarCollector;
 use App\Observations\Collectors\ConversationCollector;
+use App\Observations\Collectors\GmailCollector;
 use App\Reminders\EventClassifier;
 use App\Reminders\ModelEventClassifier;
 use App\Reminders\RuleBasedEventClassifier;
@@ -122,6 +123,7 @@ class AppServiceProvider extends ServiceProvider
             $registry = new CollectorRegistry;
             $registry->register($this->app->make(CalendarCollector::class));
             $registry->register($this->app->make(ConversationCollector::class));
+            $registry->register($this->app->make(GmailCollector::class));
 
             return $registry;
         });
