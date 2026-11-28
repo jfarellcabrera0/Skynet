@@ -15,6 +15,7 @@ final readonly class PushMessage
 
     /**
      * @param  list<string>  $tags
+     * @param  list<array{label: string, url: string}>  $actions  buttons that POST to a URL (max 3)
      */
     public function __construct(
         public string $title,
@@ -22,5 +23,6 @@ final readonly class PushMessage
         public int $priority = self::PRIORITY_DEFAULT,
         public array $tags = [],
         public ?string $clickUrl = null,
+        public array $actions = [],
     ) {}
 }

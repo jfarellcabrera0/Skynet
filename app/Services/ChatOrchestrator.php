@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Approvals\ApprovalGate;
 use App\Models\User;
 use App\Services\Brain\ChatModel;
 use App\Services\Ollama\OllamaConnectionException;
@@ -45,6 +46,12 @@ class ChatOrchestrator
         .'then a concise structured body (an intro line, then headings and bullet points) '
         .'summarising the learning.';
 
+    /** How to handle the approval gate's answer for external actions. */
+    private const APPROVAL_GUIDANCE = "\n\nApprovals: when a tool result has status pending_approval, the action has NOT been done. "
+        .'Tell the user in one sentence what you are about to do and ask them to confirm. '
+        .'When they answer yes or no in their next message, call confirmar_accion with that accion_id. '
+        .'Never claim an action was done until a tool result confirms it.';
+
     /** Emitted when the model leaks a tool call into the reply text. */
     private const TOOL_RETRY_SUFFIX = "\n\nIMPORTANT: emit the tool call as a STRUCTURED tool_calls field with its real arguments — never write a tool invocation inside your reply text. If you intended to call a tool, do so now properly.";
 
@@ -53,6 +60,7 @@ class ChatOrchestrator
         private readonly ToolRegistry $registry,
         private readonly MemoryService $memory,
         private readonly ConversationService $conversations,
+        private readonly ApprovalGate $gate,
     ) {}
 
     /**
@@ -70,6 +78,9 @@ class ChatOrchestrator
     public function handle(string $userMessage, ?string $sessionId = null): ChatTurnResult
     {
         $maxIterations = (int) config('ollama.max_tool_iterations', 4);
+
+        // Approvals asked before this point can be decided in this turn.
+        $this->gate->beginTurn();
 
         $user = User::query()->first();
         $conversation = $user !== null
@@ -179,6 +190,7 @@ class ChatOrchestrator
 
         $prompt = self::SYSTEM_PROMPT_BASE
             .self::NOTE_GEN_GUIDANCE
+            .self::APPROVAL_GUIDANCE
             .' Current date/time: '
             .$now->format('l, Y-m-d H:i').' ('.$now->getTimezone()->getName().'). '
             ."Use this to resolve relative dates like 'today'.";
@@ -239,7 +251,8 @@ class ChatOrchestrator
         }
 
         try {
-            $result = $this->registry->get($name)->execute($args);
+            // External tools stop at the approval gate; the rest run as before.
+            $result = $this->gate->run($this->registry->get($name), $args);
         } catch (\Throwable $e) {
             $record(['error' => 'execution_failed']);
 

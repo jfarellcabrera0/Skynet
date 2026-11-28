@@ -27,6 +27,16 @@ class NtfyPushChannel implements PushChannel
             $body['tags'] = $message->tags;
         }
 
+        if ($message->actions !== []) {
+            $body['actions'] = array_map(fn (array $action): array => [
+                'action' => 'http',
+                'label' => $action['label'],
+                'url' => $action['url'],
+                'method' => 'POST',
+                'clear' => true,
+            ], array_slice($message->actions, 0, 3));
+        }
+
         $click = $message->clickUrl ?? (string) config('push.ntfy.click_url', '');
 
         if ($click !== '') {

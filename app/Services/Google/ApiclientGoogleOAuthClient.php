@@ -22,6 +22,9 @@ class ApiclientGoogleOAuthClient implements GoogleOAuthClient
     public const SCOPES = [
         'https://www.googleapis.com/auth/gmail.readonly',
         'https://www.googleapis.com/auth/calendar.readonly',
+        // crear_evento (behind the approval gate). Older connections lack it
+        // and must reconnect at /connect before events can be created.
+        'https://www.googleapis.com/auth/calendar.events',
         'openid',
         'email',
     ];

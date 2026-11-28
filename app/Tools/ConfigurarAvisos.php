@@ -2,10 +2,12 @@
 
 namespace App\Tools;
 
+use App\Approvals\Effect;
 use App\Models\ReminderRule;
 use App\Models\User;
 use App\Reminders\EventCategory;
 use App\Reminders\ReminderPlanner;
+use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -14,7 +16,7 @@ use InvalidArgumentException;
  * un mes antes") as a rule, then re-plans so upcoming events follow it.
  * Internal effect: it only changes Skynet's own schedule.
  */
-class ConfigurarAvisos implements Tool
+class ConfigurarAvisos implements DeclaresEffect, Tool
 {
     public function __construct(private readonly ReminderPlanner $planner) {}
 
@@ -32,6 +34,16 @@ class ConfigurarAvisos implements Tool
             .'(p. ej. "avísame de las bodas un mes antes", "recuérdame el dentista dos días antes"). '
             ."patron es una categoría ({$categories}) o una palabra del título del evento. "
             .'dias_antes vacío desactiva los avisos de ese patrón.';
+    }
+
+    public function effect(): Effect
+    {
+        return Effect::Internal;
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Cambiar los avisos de «'.(is_string($args['patron'] ?? null) ? $args['patron'] : '').'»';
     }
 
     public function schema(): array

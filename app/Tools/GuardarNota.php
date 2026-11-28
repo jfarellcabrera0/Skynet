@@ -5,6 +5,8 @@ namespace App\Tools;
 use App\Models\User;
 use App\Services\Notes\NotesIndexerService;
 use App\Services\Notes\Vaults;
+use App\Approvals\Effect;
+use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\Tool;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
@@ -23,7 +25,7 @@ use InvalidArgumentException;
  * vault. After a successful write the note is re-indexed immediately (D6) so
  * buscar_notas can recall it without waiting for the 15-minute job.
  */
-class GuardarNota implements Tool
+class GuardarNota implements DeclaresEffect, Tool
 {
     public function __construct(
         private readonly NotesIndexerService $notesIndexer,
@@ -42,6 +44,16 @@ class GuardarNota implements Tool
             .'Never call it on ordinary chat, questions, or without explicit consent. '
             .'Provide a short {title} and the Markdown {body}; use {folder} only for a relative '
             .'sub-folder (e.g. "projects/php"), never an absolute path.';
+    }
+
+    public function effect(): Effect
+    {
+        return Effect::Internal;
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Guardar la nota «'.(is_string($args['title'] ?? null) ? $args['title'] : '').'» en la bóveda de Skynet';
     }
 
     public function schema(): array

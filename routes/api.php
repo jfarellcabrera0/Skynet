@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\OwntracksController;
 use Illuminate\Support\Facades\Route;
@@ -20,3 +21,9 @@ Route::get('/chat/history', [ChatController::class, 'history'])
 // on its own through `tailscale serve --set-path`, never the whole app.
 Route::post('/ingest/owntracks', [OwntracksController::class, 'store'])
     ->name('ingest.owntracks');
+
+// Approve / Reject buttons on approval pushes. The one-time token is the
+// credential; expose only this path to the phone (tailscale serve --set-path).
+Route::post('/approvals/{token}/{decision}', [ApprovalController::class, 'decide'])
+    ->where(['token' => '[A-Za-z0-9]{48}', 'decision' => 'approve|reject'])
+    ->name('approvals.decide');
