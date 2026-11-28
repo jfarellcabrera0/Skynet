@@ -6,6 +6,7 @@ use App\Jobs\IndexObsidianNotes;
 use App\Jobs\ProcessLocation;
 use App\Jobs\ProcessReminders;
 use App\Jobs\RunCollectors;
+use App\Jobs\WriteDailyNote;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -52,6 +53,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // trips, then the used fixes are wiped.
         $schedule->job(new ProcessLocation)
             ->everyFifteenMinutes();
+
+        // Nightly consolidation: yesterday's daily note into Skynet's vault.
+        $schedule->job(new WriteDailyNote)
+            ->dailyAt(sprintf('%02d:30', (int) config('daily_notes.hour', 3)))
+            ->timezone((string) config('app.assistant_timezone'));
     })
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->web(append: [

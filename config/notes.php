@@ -17,6 +17,10 @@ return [
     // daily notes). Gitignored too; created on first write.
     'skynet_vault_path' => $path(env('SKYNET_VAULT_PATH'), 'skynet_memory'),
 
+    // Keep Skynet's vault under local git (no remote), so regenerated notes
+    // never lose their previous text.
+    'skynet_vault_git' => (bool) env('SKYNET_VAULT_GIT', true),
+
     // More read-only vaults, as "name=/path;other=/path".
     'extra_vaults' => env('NOTES_EXTRA_VAULTS', ''),
 
