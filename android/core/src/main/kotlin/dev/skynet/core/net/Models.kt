@@ -113,3 +113,81 @@ internal data class TtsRequest(val text: String)
 /** Whether a hands-free clip woke Skynet, and the command said after the wake word. */
 @Serializable
 data class WakeResponse(val matched: Boolean, val command: String = "", val transcript: String? = null)
+
+// --- Ajustes ---
+
+@Serializable
+data class GoogleCalendarInfo(
+    val id: Int,
+    val summary: String,
+    val color: String? = null,
+    val primary: Boolean = false,
+    val selected: Boolean = false,
+)
+
+@Serializable
+data class GoogleAccountInfo(
+    val id: Int,
+    val email: String? = null,
+    val primary: Boolean = false,
+    /** connected | reconnect_required */
+    val status: String = "connected",
+    val calendars: List<GoogleCalendarInfo> = emptyList(),
+)
+
+@Serializable
+data class GoogleAccountsResponse(
+    @SerialName("redirect_uri") val redirectUri: String,
+    val accounts: List<GoogleAccountInfo> = emptyList(),
+)
+
+@Serializable
+data class GoogleLinkResponse(val url: String, @SerialName("redirect_uri") val redirectUri: String)
+
+@Serializable
+data class GoogleAccountResponse(val account: GoogleAccountInfo)
+
+@Serializable
+data class ToolSetting(
+    val name: String,
+    val description: String,
+    /** read | internal | external */
+    val effect: String,
+    val enabled: Boolean,
+    val preapproved: Boolean,
+    @SerialName("preapproved_in_env") val preapprovedInEnv: Boolean = false,
+)
+
+@Serializable
+data class ToolSettingsResponse(val tools: List<ToolSetting> = emptyList())
+
+@Serializable
+data class OwntracksStatus(
+    val enabled: Boolean,
+    val url: String? = null,
+    val username: String? = null,
+    @SerialName("config_link") val configLink: String? = null,
+    @SerialName("last_fix_at") val lastFixAt: String? = null,
+    @SerialName("buffered_points") val bufferedPoints: Int = 0,
+    val places: Int = 0,
+    @SerialName("visits_last_7_days") val visitsLast7Days: Int = 0,
+)
+
+@Serializable
+data class Integration(
+    val key: String,
+    val name: String,
+    /** ok | off | error */
+    val status: String,
+    val detail: String? = null,
+    @SerialName("action_link") val actionLink: String? = null,
+)
+
+@Serializable
+data class IntegrationsResponse(val integrations: List<Integration> = emptyList())
+
+@Serializable
+internal data class SelectCalendarRequest(val selected: Boolean)
+
+@Serializable
+internal data class ToolUpdateRequest(val enabled: Boolean? = null, val preapproved: Boolean? = null)

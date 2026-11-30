@@ -2,8 +2,11 @@
 
 namespace App\Approvals;
 
+use App\Settings\ToolSettings;
+
 /**
- * Settings pre-approvals: "crear_evento" allows every call to that tool;
+ * Settings pre-approvals (APPROVALS_PREAPPROVED plus the phone's Ajustes →
+ * Herramientas): "crear_evento" allows every call to that tool;
  * "crear_evento:calendario=primary" only calls whose arguments match.
  */
 final class Preapprovals
@@ -13,7 +16,13 @@ final class Preapprovals
      */
     public static function allows(string $tool, array $args): bool
     {
-        foreach (explode(';', (string) config('approvals.preapproved', '')) as $entry) {
+        $entries = [
+            ...explode(';', (string) config('approvals.preapproved', '')),
+            // Whole-tool pre-approvals switched on from the phone.
+            ...app(ToolSettings::class)->preapproved(),
+        ];
+
+        foreach ($entries as $entry) {
             [$name, $conditions] = array_pad(explode(':', trim($entry), 2), 2, '');
 
             if (trim($name) !== $tool) {

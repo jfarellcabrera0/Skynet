@@ -3,7 +3,6 @@
     <string name="app_name">Skynet</string>
     <string name="tab_chat">Chat</string>
     <string name="tab_settings">Ajustes</string>
-    <string name="settings_tools_coming">Cuentas de Google, calendarios, OwnTracks y permisos de herramientas: en una próxima versión.</string>
     <string name="voice_channel">Manos libres</string>
     <string name="voice_notification_title">Skynet manos libres</string>
     <string name="voice_stop">Detener</string>

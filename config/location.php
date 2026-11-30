@@ -10,6 +10,10 @@ return [
     'owntracks' => [
         'username' => env('OWNTRACKS_USERNAME', 'skynet'),
         'password' => env('OWNTRACKS_PASSWORD', ''),
+        // Address of `tailscale serve --set-path=/ingest/owntracks` (without the
+        // path), e.g. https://<your-pc>.<tailnet>.ts.net:8444. The Android app's
+        // "Configurar OwnTracks" button fills OwnTracks in with it.
+        'public_url' => env('OWNTRACKS_PUBLIC_URL', ''),
     ],
 
     // Fixes less precise than this are dropped at ingestion (indoor drift).
