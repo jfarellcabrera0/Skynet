@@ -8,3 +8,6 @@
 
 CHANGELOG.md export-ignore
 README.md export-ignore
+
+/android/gradlew.bat text eol=crlf
+*.jar binary

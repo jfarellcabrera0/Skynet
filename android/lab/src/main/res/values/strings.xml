@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Skynet Lab</string>
+    <string name="tab_connection">Conexión</string>
+    <string name="tab_coming">Esta pestaña del laboratorio llega en una próxima versión.</string>
+</resources>

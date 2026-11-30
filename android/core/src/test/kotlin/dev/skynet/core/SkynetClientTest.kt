@@ -1,0 +1,101 @@
+package dev.skynet.core
+
+import dev.skynet.core.net.SkynetApiException
+import dev.skynet.core.net.SkynetClient
+import dev.skynet.core.net.SkynetUnreachableException
+import kotlinx.coroutines.test.runTest
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Before
+import org.junit.Test
+
+class SkynetClientTest {
+
+    private lateinit var server: MockWebServer
+
+    @Before
+    fun start() {
+        server = MockWebServer().apply { start() }
+    }
+
+    @After
+    fun stop() {
+        server.shutdown()
+    }
+
+    private fun base() = server.url("/mobile").toString()
+
+    @Test
+    fun `pairs without a token and reads the device`() = runTest {
+        server.enqueue(
+            MockResponse().setResponseCode(201).setBody(
+                """{"token":"t0k3n","device":{"id":3,"name":"Pixel 9","scopes":["chat","lab"],"paired_at":"2026-11-30T10:00:00+00:00"}}""",
+            ),
+        )
+
+        val paired = SkynetClient(base()).pair("CODE1234", "Pixel 9")
+
+        val request = server.takeRequest()
+        assertEquals("/mobile/pair", request.path)
+        assertNull(request.getHeader("Authorization"))
+        assertEquals("""{"code":"CODE1234","device_name":"Pixel 9"}""", request.body.readUtf8())
+        assertEquals("t0k3n", paired.token)
+        assertTrue(paired.device.hasScope("lab"))
+    }
+
+    @Test
+    fun `sends the device token and ignores fields it does not know`() = runTest {
+        server.enqueue(
+            MockResponse().setBody(
+                """{"device":{"id":3,"name":"Pixel","scopes":["chat"],"extra":1},"server":{"name":"Skynet","timezone":"Europe/Madrid"},"new":true}""",
+            ),
+        )
+
+        val me = SkynetClient(base(), token = "t0k3n").me()
+
+        assertEquals("Bearer t0k3n", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Europe/Madrid", me.server.timezone)
+    }
+
+    @Test
+    fun `revokes with DELETE on me`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(204))
+
+        SkynetClient(base(), token = "t0k3n").revoke()
+
+        val request = server.takeRequest()
+        assertEquals("DELETE", request.method)
+        assertEquals("/mobile/me", request.path)
+    }
+
+    @Test
+    fun `turns error statuses into SkynetApiException with the error code`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"error":"invalid_pairing_code"}"""))
+
+        try {
+            SkynetClient(base()).pair("CODE1234", null)
+            fail("expected SkynetApiException")
+        } catch (e: SkynetApiException) {
+            assertEquals(422, e.status)
+            assertEquals("invalid_pairing_code", e.error)
+        }
+    }
+
+    @Test
+    fun `reports an unreachable server separately`() = runTest {
+        val url = base()
+        server.shutdown()
+
+        try {
+            SkynetClient(url, token = "t").me()
+            fail("expected SkynetUnreachableException")
+        } catch (e: SkynetUnreachableException) {
+            // Tailscale off or PC asleep: the UI says so instead of a server error.
+        }
+    }
+}

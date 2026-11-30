@@ -1,0 +1,105 @@
+package dev.skynet.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.skynet.core.net.Scopes
+import dev.skynet.core.session.SessionState
+import dev.skynet.core.session.SessionViewModel
+import dev.skynet.core.ui.ConnectionCard
+import dev.skynet.core.ui.PairingScreen
+import dev.skynet.core.ui.SkynetTheme
+
+/** The production app: chat (with voice) and settings, once the phone is paired. */
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            SkynetTheme {
+                val session: SessionViewModel = viewModel(factory = SessionViewModel.factory(application, Scopes.CHAT))
+                val state by session.state.collectAsStateWithLifecycle()
+
+                when (val current = state) {
+                    is SessionState.Unpaired -> Scaffold { padding ->
+                        PairingScreen(
+                            appName = stringResource(R.string.app_name),
+                            state = current,
+                            forLab = false,
+                            onPair = session::pair,
+                            modifier = Modifier.padding(padding),
+                        )
+                    }
+                    is SessionState.Paired -> Home(current, onRefresh = session::refresh, onUnpair = session::unpair)
+                }
+            }
+        }
+    }
+}
+
+private enum class Tab { Chat, Settings }
+
+@Composable
+private fun Home(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: () -> Unit) {
+    var tab by rememberSaveable { mutableStateOf(Tab.Chat) }
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                NavigationBarItem(
+                    selected = tab == Tab.Chat,
+                    onClick = { tab = Tab.Chat },
+                    icon = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_chat)) },
+                )
+                NavigationBarItem(
+                    selected = tab == Tab.Settings,
+                    onClick = { tab = Tab.Settings },
+                    icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
+                    label = { Text(stringResource(R.string.tab_settings)) },
+                )
+            }
+        },
+    ) { padding ->
+        when (tab) {
+            Tab.Chat -> Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
+                Text(stringResource(R.string.chat_coming), style = MaterialTheme.typography.bodyLarge)
+            }
+            Tab.Settings -> Column(
+                modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                ConnectionCard(state, onRefresh = onRefresh, onUnpair = onUnpair)
+                Text(stringResource(R.string.settings_tools_coming), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
