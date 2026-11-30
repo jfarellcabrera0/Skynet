@@ -59,6 +59,7 @@ npx vitest run resources/js/lib/voice/__tests__/useVoiceChat.spec.ts
 A tool is one class in `app/Tools/` that implements `Contracts\Tool` (`name`, `description`, `schema`, `execute`) and one `register()` line in the `ToolRegistry` singleton in `AppServiceProvider`. The orchestrator stays untouched. Conventions in the existing tools:
 - When an external dependency is unavailable, `execute()` returns a structured error (for example `['error' => 'opencode_unavailable']`) instead of throwing, so the conversation keeps going.
 - Cap list sizes and string lengths with config values.
+- If the tool takes arguments, implement `Contracts\HasExampleArguments` so the model lab's Tools tab can pre-fill its form. Keep dates relative to today and make written values clearly test data. Skip it when the input is an id from an earlier result. `ToolLabEndpointTest` checks that every example still fits its schema.
 - Usually add an Eval case and a `tests/Feature/**/…WiringTest.php` that asserts the binding and the registration.
 
 ### External-service seams (important for testing)

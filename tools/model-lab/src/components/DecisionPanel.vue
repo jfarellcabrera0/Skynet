@@ -25,7 +25,13 @@ const PRESETS: Record<string, { state: object; questions: object }> = {
                     ninguna: 'saludo, charla, opinión, nada que consultar',
                 },
             },
-            urgencia: { type: 'score', instructions: '¿Qué tan urgente es `mensaje` para el usuario?' },
+            // A score question needs `criteria` as a list of levels, index 0 first;
+            // Laya answers with a 0..n-1 score and a legend.
+            urgencia: {
+                type: 'score',
+                instructions: '¿Qué tan urgente es `mensaje` para el usuario?',
+                criteria: ['nada urgente, puede esperar', 'algo urgente, hoy', 'muy urgente, ahora mismo'],
+            },
             accion_irreversible: {
                 type: 'noul',
                 instructions: '¿`mensaje` pide una acción irreversible, como enviar, borrar o comprar?',

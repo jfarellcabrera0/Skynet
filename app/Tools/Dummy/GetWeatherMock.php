@@ -2,10 +2,11 @@
 
 namespace App\Tools\Dummy;
 
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use Illuminate\Support\Str;
 
-class GetWeatherMock implements Tool
+class GetWeatherMock implements HasExampleArguments, Tool
 {
     private const CONDITIONS = ['sunny', 'cloudy', 'rainy', 'windy'];
 
@@ -17,6 +18,11 @@ class GetWeatherMock implements Tool
     public function description(): string
     {
         return 'Returns mock weather data for a city. Use whenever the user asks about weather anywhere.';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['city' => 'Madrid'];
     }
 
     public function schema(): array

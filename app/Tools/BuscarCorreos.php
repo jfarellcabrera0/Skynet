@@ -5,6 +5,7 @@ namespace App\Tools;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -14,7 +15,7 @@ use InvalidArgumentException;
  * rewritten (D3): wrapping in quotes would break from:/newer_than: operators,
  * and the API call is read-only so there is no injection write-vector.
  */
-class BuscarCorreos implements Tool
+class BuscarCorreos implements HasExampleArguments, Tool
 {
     public const DEFAULT_MAX_RESULTS = 10;
 
@@ -33,6 +34,11 @@ class BuscarCorreos implements Tool
     public function description(): string
     {
         return "Searches the user's Gmail messages (read-only). Use when asked about emails, orders or correspondence. Query supports Gmail operators like from:amazon.com or newer_than:7d.";
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['query' => 'newer_than:7d', 'max_results' => 5];
     }
 
     public function schema(): array

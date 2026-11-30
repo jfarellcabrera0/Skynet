@@ -8,11 +8,12 @@ import HistoryTable from './components/HistoryTable.vue';
 import PipelinePanel from './components/PipelinePanel.vue';
 import SttPanel from './components/SttPanel.vue';
 import SystemPanel from './components/SystemPanel.vue';
+import ToolsPanel from './components/ToolsPanel.vue';
 import TtsPanel from './components/TtsPanel.vue';
 import { api } from './lib/api.ts';
 import { ms } from './lib/format.ts';
 
-const TABS = ['chat', 'brain', 'stt', 'tts', 'decision', 'pipeline'] as const;
+const TABS = ['chat', 'tools', 'brain', 'stt', 'tts', 'decision', 'pipeline'] as const;
 type Tab = (typeof TABS)[number];
 
 const readTab = (): Tab => {
@@ -74,6 +75,7 @@ onBeforeUnmount(() => timer && clearInterval(timer));
             </nav>
             <KeepAlive>
                 <ChatPanel v-if="tab === 'chat'" :online="!!byName.app?.ok" :url="byName.app?.url ?? null" />
+                <ToolsPanel v-else-if="tab === 'tools'" :online="!!byName.app?.ok" />
                 <BrainPanel v-else-if="tab === 'brain'" :model="model('brain')" />
                 <SttPanel v-else-if="tab === 'stt'" :model="model('stt')" />
                 <TtsPanel

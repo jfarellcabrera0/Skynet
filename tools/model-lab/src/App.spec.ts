@@ -10,6 +10,7 @@ const health = {
         { name: 'tts', url: 'http://tts:8080', ok: true, status: 'ok', latencyMs: 8, model: 'tts' },
         { name: 'tts-python', url: 'http://tts-python:8080', ok: false, status: 'down', latencyMs: null, model: null },
         { name: 'decision', url: 'http://decision:8000', ok: false, status: 'down', latencyMs: null, model: null },
+        { name: 'app', url: 'http://host.docker.internal:8000', ok: true, status: 'ok', latencyMs: 15, model: null },
     ],
 };
 
@@ -21,6 +22,18 @@ const system = {
     containersError: null,
     brain: { requestsProcessing: 0, promptTokensTotal: 10, cachedPromptTokensTotal: 2, predictedTokensTotal: 30, avgPrefillTps: 50, avgDecodeTps: 6.5, nCtx: 32768 },
 };
+
+const labTools = [
+    {
+        name: 'calculate_sum',
+        description: 'Suma dos números',
+        schema: { type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b'] },
+        effect: 'read',
+        example: { a: 1234, b: 5678 },
+    },
+    { name: 'get_current_time', description: 'Hora actual', schema: { type: 'object', properties: {} }, effect: 'read' },
+    { name: 'crear_evento', description: 'Crea un evento', schema: { type: 'object', properties: { titulo: { type: 'string' } } }, effect: 'external' },
+];
 
 const sse = (events: object[]) =>
     new Response(new Blob([events.map((e) => `data: ${JSON.stringify(e)}\n\n`).join('')]).stream(), { headers: { 'content-type': 'text/event-stream' } });
@@ -62,6 +75,19 @@ beforeEach(() => {
                 return new Response(JSON.stringify({ session_id: 's', history: [] }));
             }
 
+            if (input === '/api/app/tools') {
+                return new Response(JSON.stringify({ tools: labTools }));
+            }
+
+            if (input === '/api/app/tools/run') {
+                return new Response(
+                    JSON.stringify({
+                        labMs: 41,
+                        data: { name: 'calculate_sum', arguments: { a: 2, b: 3 }, result: { sum: 5 }, effect: 'read', duration_ms: 1.7 },
+                    }),
+                );
+            }
+
             if (input === '/api/app/chat') {
                 return new Response(
                     JSON.stringify({
@@ -86,6 +112,7 @@ beforeEach(() => {
 afterEach(() => {
     vi.unstubAllGlobals();
     localStorage.clear();
+    location.hash = '';
 });
 
 describe('App', () => {
@@ -94,7 +121,7 @@ describe('App', () => {
         await flushPromises();
 
         expect(wrapper.text()).toContain('brain');
-        expect(wrapper.findAll('.chip.ok')).toHaveLength(3);
+        expect(wrapper.findAll('.chip.ok')).toHaveLength(4);
         expect(wrapper.text()).not.toContain('tts-python'); // hidden while it is not running
         expect(wrapper.text()).toContain('RTX');
         expect(wrapper.text()).toContain('6.5');
@@ -124,12 +151,56 @@ describe('App', () => {
         const wrapper = mount(App);
         await flushPromises();
 
-        for (const tab of ['brain', 'stt', 'tts', 'decision', 'pipeline', 'chat']) {
+        for (const tab of ['tools', 'brain', 'stt', 'tts', 'decision', 'pipeline', 'chat']) {
             await wrapper.findAll('nav button').find((b) => b.text() === tab)!.trigger('click');
             expect(wrapper.find('.card h2').exists()).toBe(true);
         }
 
         expect(wrapper.text()).toContain('Skynet app');
+        wrapper.unmount();
+    });
+
+    it('runs a tool directly from the tools tab', async () => {
+        const wrapper = mount(App);
+        await flushPromises();
+
+        await wrapper.findAll('nav button').find((b) => b.text() === 'tools')!.trigger('click');
+        await flushPromises();
+        await wrapper.findAll('.item').find((b) => b.text().includes('calculate_sum'))!.trigger('click');
+
+        // Pre-filled from the tool's example; Clear empties it, Load example brings it back.
+        expect((wrapper.find('#arg-a').element as HTMLInputElement).value).toBe('1234');
+        await wrapper.findAll('button').find((b) => b.text() === 'Clear')!.trigger('click');
+        expect((wrapper.find('#arg-b').element as HTMLInputElement).value).toBe('');
+        await wrapper.findAll('button').find((b) => b.text() === 'Load example')!.trigger('click');
+        expect((wrapper.find('#arg-b').element as HTMLInputElement).value).toBe('5678');
+
+        await wrapper.find('#arg-a').setValue('2');
+        await wrapper.find('#arg-b').setValue('3');
+        await wrapper.findAll('button').find((b) => b.text() === 'Run tool')!.trigger('click');
+        await flushPromises();
+
+        const sent = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls.find(([url]) => url === '/api/app/tools/run');
+        expect(JSON.parse(sent![1].body as string)).toEqual({ name: 'calculate_sum', arguments: { a: 2, b: 3 } });
+        expect(wrapper.text()).toContain('"sum": 5');
+        expect(wrapper.text()).toContain('41 ms');
+        expect(wrapper.find('.kind.tools').exists()).toBe(true);
+        wrapper.unmount();
+    });
+
+    it('sends only the enabled tools with a chat turn', async () => {
+        const wrapper = mount(App);
+        await flushPromises();
+
+        const toggle = wrapper.findAll('.toggle').find((t) => t.text().includes('crear_evento'))!;
+        await toggle.find('input').setValue(false);
+        await wrapper.find('.composer textarea').setValue('Hola');
+        await wrapper.findAll('button').find((b) => b.text() === 'Send')!.trigger('click');
+        await flushPromises();
+
+        const sent = (fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls.find(([url]) => url === '/api/app/chat');
+        expect(JSON.parse(sent![1].body as string).tools).toEqual(['calculate_sum', 'get_current_time']);
+        expect(wrapper.text()).toContain('2/3');
         wrapper.unmount();
     });
 

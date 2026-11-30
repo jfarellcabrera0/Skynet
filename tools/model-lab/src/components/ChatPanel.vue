@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, ref } from 'vue';
 import { base64ToBlob, MicRecorder, toWav16k } from '../lib/audio.ts';
 import { ms } from '../lib/format.ts';
 import { recordRun } from '../lib/history.ts';
+import { enabledToolsForChat, isEnabled, loadTools, setAllEnabled, setEnabled, tools } from '../lib/tools.ts';
 import MetricGrid from './MetricGrid.vue';
 
 // Drives the real Skynet app (POST /chat): orchestrator, tools, memory and
@@ -73,6 +74,8 @@ const speak = ref(false);
 const recording = ref(false);
 const threadEl = ref<HTMLElement | null>(null);
 let recorder: MicRecorder | null = null;
+
+const enabledCount = computed(() => tools.list.filter((t) => isEnabled(t.name)).length);
 
 const lastMetrics = computed(() => [...items.value].reverse().find((i) => i.metrics)?.metrics ?? null);
 
@@ -235,7 +238,8 @@ function sendText(text = draft.value) {
     }
 
     draft.value = '';
-    void send(JSON.stringify({ message, session_id: sessionId.value }), { 'content-type': 'application/json' }, message, 'text');
+    const body = { message, session_id: sessionId.value, tools: enabledToolsForChat() };
+    void send(JSON.stringify(body), { 'content-type': 'application/json' }, message, 'text');
 }
 
 async function toggleMic() {
@@ -246,6 +250,13 @@ async function toggleMic() {
         const form = new FormData();
         form.append('audio', new File([wav], 'turn.wav', { type: 'audio/wav' }));
         form.append('session_id', sessionId.value);
+        const enabled = enabledToolsForChat();
+
+        if (enabled) {
+            // One blank entry means "no tools" (multipart cannot send []).
+            (enabled.length ? enabled : ['']).forEach((name) => form.append('tools[]', name));
+        }
+
         await send(form, {}, '🎤 transcribing…', 'audio');
 
         return;
@@ -267,7 +278,13 @@ function onKey(event: KeyboardEvent) {
     }
 }
 
-onMounted(loadHistory);
+onMounted(() => {
+    void loadHistory();
+
+    if (!tools.list.length) {
+        void loadTools();
+    }
+});
 </script>
 
 <template>
@@ -284,6 +301,27 @@ onMounted(loadHistory);
             The app is not reachable. Start it with <code>docker compose --profile app up -d</code> (or <code>composer dev</code>) and check
             <code>SKYNET_APP_URL</code>.
         </p>
+
+        <details class="toggles" :open="enabledCount < tools.list.length">
+            <summary>
+                Tools available to the brain:
+                <b :class="{ off: enabledCount < tools.list.length }">{{ enabledCount }}/{{ tools.list.length }}</b>
+                <span v-if="tools.error" class="bad mono"> · {{ tools.error }}</span>
+            </summary>
+            <div class="row toggle-actions">
+                <button class="shrink small" :disabled="!tools.list.length" @click="setAllEnabled(true)">All</button>
+                <button class="shrink small" :disabled="!tools.list.length" @click="setAllEnabled(false)">None</button>
+                <button class="shrink small" :disabled="tools.loading" @click="loadTools">Reload</button>
+                <span class="muted small">Unchecked tools are not offered to the model; a call to one comes back as <span class="mono">tool_disabled</span>.</span>
+            </div>
+            <div class="toggle-grid">
+                <label v-for="t in tools.list" :key="t.name" class="toggle" :title="t.description">
+                    <input type="checkbox" :checked="isEnabled(t.name)" @change="setEnabled(t.name, ($event.target as HTMLInputElement).checked)" />
+                    <span class="mono">{{ t.name }}</span>
+                    <span class="effect" :class="t.effect">{{ t.effect }}</span>
+                </label>
+            </div>
+        </details>
 
         <div class="chips">
             <button v-for="p in PROMPTS" :key="p" class="chip" :disabled="busy" @click="sendText(p)">{{ p }}</button>
@@ -341,6 +379,57 @@ onMounted(loadHistory);
 
 .small {
     font-size: 12px;
+}
+
+.toggles {
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 12px;
+}
+
+.toggles summary b.off {
+    color: var(--warn);
+}
+
+.toggle-actions {
+    align-items: center;
+    margin: 8px 0;
+}
+
+.toggle-actions button {
+    padding: 3px 10px;
+}
+
+.toggle-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 2px 12px;
+}
+
+.toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    color: var(--text);
+    cursor: pointer;
+}
+
+.effect {
+    font-family: var(--mono);
+    font-size: 10px;
+    border-radius: 4px;
+    padding: 0 5px;
+    background: var(--panel-2);
+    color: var(--muted);
+}
+
+.effect.internal {
+    color: var(--tts);
+}
+
+.effect.external {
+    color: var(--bad);
 }
 
 .chips {

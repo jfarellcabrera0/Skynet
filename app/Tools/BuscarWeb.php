@@ -3,10 +3,11 @@
 namespace App\Tools;
 
 use App\Services\Web\WebKnowledgeReader;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
-class BuscarWeb implements Tool
+class BuscarWeb implements HasExampleArguments, Tool
 {
     public const MAX_QUERY_LENGTH = 200;
 
@@ -22,6 +23,11 @@ class BuscarWeb implements Tool
     public function description(): string
     {
         return 'Answers general factual or encyclopedic questions from an external knowledge source, returning one {title, abstract, url} card. Do NOT use for email, calendar, or Amazon — use the dedicated tools for those. Results may be empty for very recent or niche topics — if so, say you found nothing.';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['consulta' => 'protocolo MCP'];
     }
 
     public function schema(): array

@@ -2,12 +2,14 @@
 
 namespace App\Tools;
 
+use App\Approvals\Effect;
 use App\Models\User;
 use App\Services\Notes\NotesIndexerService;
 use App\Services\Notes\Vaults;
-use App\Approvals\Effect;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -25,7 +27,7 @@ use InvalidArgumentException;
  * vault. After a successful write the note is re-indexed immediately (D6) so
  * buscar_notas can recall it without waiting for the 15-minute job.
  */
-class GuardarNota implements DeclaresEffect, Tool
+class GuardarNota implements DeclaresEffect, HasExampleArguments, Tool
 {
     public function __construct(
         private readonly NotesIndexerService $notesIndexer,
@@ -54,6 +56,18 @@ class GuardarNota implements DeclaresEffect, Tool
     public function describe(array $args): string
     {
         return 'Guardar la nota «'.(is_string($args['title'] ?? null) ? $args['title'] : '').'» en la bóveda de Skynet';
+    }
+
+    public function exampleArguments(): array
+    {
+        $today = CarbonImmutable::now((string) config('app.assistant_timezone'))->toDateString();
+
+        return [
+            'title' => 'Prueba del laboratorio',
+            'body' => "---\ntitle: Prueba del laboratorio\ndate: {$today}\ntags: [lab]\n---\n\n"
+                ."Nota de prueba creada desde la pestaña Tools del model lab.\n",
+            'folder' => 'lab',
+        ];
     }
 
     public function schema(): array
@@ -144,8 +158,6 @@ class GuardarNota implements DeclaresEffect, Tool
     /**
      * Normalise the optional relative folder; returns false on any traversal,
      * absolute, empty-segment, or reserved (.obsidian) construct.
-     *
-     * @return string|false
      */
     private function normalizeFolder(mixed $folder): string|false
     {

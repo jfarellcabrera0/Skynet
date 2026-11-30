@@ -6,6 +6,7 @@ use App\Approvals\ApprovalGate;
 use App\Models\User;
 use App\Services\Brain\ChatModel;
 use App\Services\Ollama\OllamaConnectionException;
+use App\Tools\ToolArguments;
 use App\Tools\ToolRegistry;
 use App\Workflows\WorkflowRecorder;
 use Illuminate\Support\Facades\Log;
@@ -75,9 +76,15 @@ class ChatOrchestrator
      * per-request (D3); omitting $sessionId resolves the fixed 'default'
      * session, keeping single-turn behaviour backward compatible (D2).
      *
+     * $enabledTools limits the turn to those tools (the model lab's toggles):
+     * only they are offered to the model, and a call to any other comes back
+     * as a `tool_disabled` error. Null (the default) offers every tool.
+     *
+     * @param  list<string>|null  $enabledTools
+     *
      * @throws ChatLoopExhaustedException when the iteration cap is reached
      */
-    public function handle(string $userMessage, ?string $sessionId = null): ChatTurnResult
+    public function handle(string $userMessage, ?string $sessionId = null, ?array $enabledTools = null): ChatTurnResult
     {
         $maxIterations = (int) config('ollama.max_tool_iterations', 4);
 
@@ -110,10 +117,11 @@ class ChatOrchestrator
         $trace = [];
         $brainCalls = 0;
         $brainMs = 0.0;
+        $definitions = $this->registry->definitions($enabledTools);
 
         for ($iteration = 0; $iteration < $maxIterations; $iteration++) {
             $started = hrtime(true);
-            $response = $this->client->chat($messages, $this->registry->definitions());
+            $response = $this->client->chat($messages, $definitions);
             $brainCalls++;
             $brainMs += (hrtime(true) - $started) / 1e6;
 
@@ -175,7 +183,7 @@ class ChatOrchestrator
 
             foreach ($response['tool_calls'] as $call) {
                 ['name' => $name, 'arguments' => $args] = $call;
-                $messages[] = $this->resolveAndRun($name, $args, $trace);
+                $messages[] = $this->resolveAndRun($name, $args, $trace, $enabledTools);
             }
         }
 
@@ -231,9 +239,10 @@ class ChatOrchestrator
      *
      * @param  array<string, mixed>  $args
      * @param  list<array{name: string, arguments: array<string, mixed>, result: array<string, mixed>}>  $trace
+     * @param  list<string>|null  $enabledTools
      * @return array{role: 'tool', content: string, tool_name: string}
      */
-    private function resolveAndRun(string $name, array $args, array &$trace): array
+    private function resolveAndRun(string $name, array $args, array &$trace, ?array $enabledTools = null): array
     {
         // Each call is timed (validation included) for the lab and tool tuning.
         $started = hrtime(true);
@@ -252,7 +261,13 @@ class ChatOrchestrator
             return $this->toolMessage($name, ['error' => "Unknown tool [{$name}]. Available tools are listed in your instructions."]);
         }
 
-        if ($errors = $this->validateArgs($this->registry->get($name)->schema(), $args)) {
+        if ($enabledTools !== null && ! in_array($name, $enabledTools, true)) {
+            $record(['error' => 'tool_disabled']);
+
+            return $this->toolMessage($name, ['error' => "Tool [{$name}] is disabled for this conversation. Use only the tools you were given."]);
+        }
+
+        if ($errors = ToolArguments::validate($this->registry->get($name)->schema(), $args)) {
             $record(['error' => 'invalid_arguments', 'details' => $errors]);
 
             return $this->toolMessage($name, ['error' => 'Invalid arguments.', 'validation' => $errors]);
@@ -270,48 +285,6 @@ class ChatOrchestrator
         $record($result);
 
         return $this->toolMessage($name, $result);
-    }
-
-    /**
-     * Structural JSON-Schema subset check (required + top-level types).
-     *
-     * @param  array<string, mixed>  $schema
-     * @param  array<string, mixed>  $args
-     * @return list<string>
-     */
-    private function validateArgs(array $schema, array $args): array
-    {
-        $errors = [];
-        $properties = is_array($schema['properties'] ?? null) ? $schema['properties'] : [];
-
-        foreach ((array) ($schema['required'] ?? []) as $required) {
-            if (! array_key_exists($required, $args) || $args[$required] === null || $args[$required] === '') {
-                $errors[] = "Missing required argument [$required].";
-            }
-        }
-
-        $typeCheck = [
-            'string' => 'is_string',
-            'number' => fn (mixed $v): bool => is_int($v) || is_float($v),
-            'integer' => 'is_int',
-            'boolean' => 'is_bool',
-            'array' => 'is_array',
-        ];
-
-        foreach ($properties as $prop => $definition) {
-            if (! array_key_exists($prop, $args)) {
-                continue;
-            }
-
-            $type = $definition['type'] ?? null;
-            $check = $typeCheck[$type] ?? null;
-
-            if ($check !== null && ! $check($args[$prop])) {
-                $errors[] = "Argument [$prop] must be of type {$type}.";
-            }
-        }
-
-        return $errors;
     }
 
     /**

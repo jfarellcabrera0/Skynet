@@ -4,6 +4,7 @@ namespace App\Tools;
 
 use App\Services\Google\CalendarEventsReader;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -13,7 +14,7 @@ use InvalidArgumentException;
  * through the CalendarEventsReader seam. A failed token refresh becomes a
  * structured google_not_connected error so the model can ask for a reconnect.
  */
-class ListarEventosCalendario implements Tool
+class ListarEventosCalendario implements HasExampleArguments, Tool
 {
     private const MAX_EVENTS = 10;
 
@@ -27,6 +28,16 @@ class ListarEventosCalendario implements Tool
     public function description(): string
     {
         return 'Lists Google Calendar events between two datetimes. Use whenever the user asks about events, meetings or agenda for any period.';
+    }
+
+    public function exampleArguments(): array
+    {
+        $today = CarbonImmutable::now((string) config('app.assistant_timezone'))->startOfDay();
+
+        return [
+            'desde' => $today->toIso8601String(),
+            'hasta' => $today->addDays(7)->toIso8601String(),
+        ];
     }
 
     public function schema(): array

@@ -2,9 +2,10 @@
 
 namespace App\Tools\Dummy;
 
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 
-class CalculateSum implements Tool
+class CalculateSum implements HasExampleArguments, Tool
 {
     public function name(): string
     {
@@ -14,6 +15,11 @@ class CalculateSum implements Tool
     public function description(): string
     {
         return 'Adds two numbers and returns the sum. Use for any arithmetic addition request.';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['a' => 1234, 'b' => 5678];
     }
 
     public function schema(): array

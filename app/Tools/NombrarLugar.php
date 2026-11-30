@@ -9,6 +9,7 @@ use App\Models\Place;
 use App\Models\User;
 use App\Models\Visit;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -17,7 +18,7 @@ use InvalidArgumentException;
  * lugar_id it names where the owner is now, or the last place visited.
  * Internal effect: only Skynet's own memory changes.
  */
-class NombrarLugar implements DeclaresEffect, Tool
+class NombrarLugar implements DeclaresEffect, HasExampleArguments, Tool
 {
     public function name(): string
     {
@@ -39,6 +40,11 @@ class NombrarLugar implements DeclaresEffect, Tool
     public function describe(array $args): string
     {
         return 'Llamar «'.(is_string($args['nombre'] ?? null) ? $args['nombre'] : '').'» a un lugar';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['nombre' => 'Lugar de prueba'];
     }
 
     public function schema(): array

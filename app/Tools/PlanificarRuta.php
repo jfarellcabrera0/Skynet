@@ -3,6 +3,7 @@
 namespace App\Tools;
 
 use App\Models\User;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use App\Transit\DestinationResolver;
 use App\Transit\TravelEstimator;
@@ -13,7 +14,7 @@ use InvalidArgumentException;
  * "¿Cuánto tardo a la oficina?" / "¿A qué hora salgo para llegar a las 9?".
  * Uses the owner's own trip history first, then the local trip planner.
  */
-class PlanificarRuta implements Tool
+class PlanificarRuta implements HasExampleArguments, Tool
 {
     public function __construct(
         private readonly DestinationResolver $resolver,
@@ -31,6 +32,11 @@ class PlanificarRuta implements Tool
             .'Úsala para "¿cuánto tardo a la oficina?", "¿a qué hora salgo para llegar al dentista a las 18:00?". '
             .'destino: un lugar conocido (casa, oficina…), una dirección o "lat,lon". origen: por defecto donde está el usuario. '
             .'llegar_a: hora local YYYY-MM-DDTHH:MM, opcional.';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['destino' => 'casa', 'llegar_a' => CarbonImmutable::now((string) config('app.assistant_timezone'))->addDay()->setTime(9, 0)->format('Y-m-d\TH:i')];
     }
 
     public function schema(): array
