@@ -13,6 +13,12 @@ use Carbon\CarbonImmutable;
  * from the request, and when the run works (done, stopped on purpose, or
  * waiting for a step's own approval) it is saved as a workflow, so next
  * time it runs without planning.
+ *
+ * In this first run every external step still goes through the approval
+ * gate (server-written summary of the exact call, phone notification,
+ * owner-typed yes): the yes that approved the plan answered the brain's
+ * paraphrase, which content the brain read could have steered. Later runs
+ * of the saved workflow are approved with GraphDescriber's own summary.
  */
 class PlanApproval
 {
@@ -28,7 +34,7 @@ class PlanApproval
     {
         $plan->update(['status' => WorkflowPlan::APPROVED, 'decided_at' => CarbonImmutable::now()]);
 
-        ['result' => $result, 'run' => $run] = $this->engine->run($plan->graph, $plan->parameterValues(), $user->id);
+        ['result' => $result, 'run' => $run] = $this->engine->run($plan->graph, $plan->parameterValues(), $user->id, gateExternal: true);
 
         $saved = $save && $result->ok() ? $this->save($plan, $user) : null;
 

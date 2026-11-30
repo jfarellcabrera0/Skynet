@@ -20,8 +20,10 @@ use InvalidArgumentException;
  * shown (the same rule as confirmar_accion); then the plan runs and, when
  * it works, is saved as a workflow (or replaces the one it repairs).
  *
- * Internal here: the plan's approval is this owner-typed yes. External
- * steps built from run-time data still ask on their own when reached.
+ * Internal here: the plan's approval is this owner-typed yes, which only
+ * runs reads and Skynet's own writes directly. Every external step of the
+ * plan asks on its own when reached, through the approval gate, with a
+ * server-written summary of the exact call (PlanApproval).
  */
 class AprobarPlan implements DeclaresEffect, DescribesOutput, Routable, Tool
 {

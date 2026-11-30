@@ -1,6 +1,7 @@
 <?php
 
 use App\Approvals\ApprovalGate;
+use App\Models\PendingAction;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowPlan;
@@ -8,12 +9,16 @@ use App\Routing\DecisionEngine;
 use App\Services\Brain\ChatModel;
 use App\Services\Brain\StructuredChatModel;
 use App\Services\Gmail\GmailMessagesReader;
+use App\Services\Google\CalendarEventsWriter;
+use App\Services\Push\PushChannel;
 use App\Tools\ToolRegistry;
 use App\Workflows\Planner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\File;
+use Tests\Support\FakeCalendarEventsWriter;
 use Tests\Support\FakeDecisionEngine as Laya;
 use Tests\Support\FakeGmailMessagesReader;
+use Tests\Support\FakePushChannel;
 
 /**
  * Planning: the brain writes a graph from the tools Laya routes to, the
@@ -159,6 +164,24 @@ it('runs and saves an approved plan on the owner’s clear yes', function () use
         ->and(WorkflowPlan::query()->sole()->status)->toBe(WorkflowPlan::APPROVED)
         ->and(Workflow::query()->sole()->graph['steps'][2]['args'])->toBe(['message_id' => '{{buscar.messages.0.id}}'])
         ->and(Workflow::query()->sole()->parameters)->toBe([['name' => 'tienda', 'description' => 'Tienda (p. ej. amazon.com)']]);
+});
+
+it('still asks for each external step of an approved plan, with the exact call', function () {
+    app()->instance(CalendarEventsWriter::class, $writer = new FakeCalendarEventsWriter);
+    app()->instance(PushChannel::class, new FakePushChannel);
+    $this->brain->answers = [plan_answer([
+        ['id' => 'cena', 'tool' => 'crear_evento', 'args' => ['titulo' => 'Cena con {{param.con}}', 'inicio' => '{{date:today+1 21:00}}']],
+    ], [['name' => 'con', 'description' => 'Con quién', 'ejemplo' => 'Ana']])];
+    CarbonImmutable::setTestNow(CarbonImmutable::now()->subMinute());
+    $plan = app(Planner::class)->plan('Apunta una cena con Ana mañana a las 21', $this->user->id, 's1');
+    CarbonImmutable::setTestNow();
+
+    $result = approve_plan(['plan_id' => $plan['plan_id'], 'aprobar' => true], 'Sí');
+
+    expect($result['status'])->toBe('pending_approval')
+        ->and($result['resumen'])->toContain('Crear el evento «Cena con Ana»')
+        ->and($writer->created)->toBe([])
+        ->and(PendingAction::query()->sole()->tool)->toBe('crear_evento');
 });
 
 it('does not approve without a clear yes typed after the plan was shown', function () use ($good) {

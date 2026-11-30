@@ -109,7 +109,8 @@ For a request that needs several chained tools, or something the user wants to r
 
 The brain explains the steps in functional terms and asks. `aprobar_plan` is offered while a plan waits, and records the answer:
 - **Approval** counts only as the owner's own clear yes (`ConfirmarAccion::isAffirmative`), typed in the same session after the plan was shown.
-- **On approval** (`PlanApproval`), the plan runs live with the request's values. When the run works, it is saved as a workflow, so next time it runs without planning. External steps built from run-time data still ask on their own when reached.
+- **On approval** (`PlanApproval`), the plan runs live with the request's values. When the run works, it is saved as a workflow, so next time it runs without planning.
+- **In that first run, every external step still goes through the approval gate:** a server-written summary of the exact call, a phone notification, and an owner-typed yes. The yes that approved the plan answered the brain's paraphrase, which content the brain had read could have steered. Later runs of the saved workflow are approved with `GraphDescriber`'s own summary.
 - **A "no"** rejects the plan, and the brain asks what to change and plans again.
 
 Measured on 2026-11-30 against the live Qwen3.5-9B and Laya, with three Spanish requests (web search plus a note, Amazon emails to tracking, tomorrow's appointments to travel times): every plan validated, in 1–3 answers and 5–17 s. With only Laya's routed tools in the catalog, the cross-branch request produced a plan that was valid but wrong, which is why the catalog is full.
