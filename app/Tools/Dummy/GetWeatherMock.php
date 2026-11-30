@@ -2,12 +2,15 @@
 
 namespace App\Tools\Dummy;
 
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
+use App\Tools\Schema;
 use Illuminate\Support\Str;
 
-class GetWeatherMock implements HasExampleArguments, Routable, Tool
+class GetWeatherMock implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     private const CONDITIONS = ['sunny', 'cloudy', 'rainy', 'windy'];
 
@@ -20,6 +23,16 @@ class GetWeatherMock implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['dev.tiempo'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['city' => Schema::string(), 'condition' => Schema::string(), 'temperature_c' => Schema::number()]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Ver el tiempo en '.(is_string($args['city'] ?? null) ? $args['city'] : '');
     }
 
     public function description(): string

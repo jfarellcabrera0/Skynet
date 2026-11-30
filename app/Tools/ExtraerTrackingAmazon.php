@@ -2,11 +2,14 @@
 
 namespace App\Tools;
 
+use App\Approvals\Effect;
 use App\Models\GoogleToken;
 use App\Models\TrackedPackage;
 use App\Services\AmazonTrackingExtractor;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
@@ -18,7 +21,7 @@ use InvalidArgumentException;
  * by (user_id, source_email_id), so re-running on the same email refreshes the
  * row instead of duplicating it.
  */
-class ExtraerTrackingAmazon implements Routable, Tool
+class ExtraerTrackingAmazon implements DeclaresEffect, DescribesOutput, Routable, Tool
 {
     public function __construct(
         private readonly GmailMessagesReader $reader,
@@ -34,6 +37,27 @@ class ExtraerTrackingAmazon implements Routable, Tool
     public function routes(): array
     {
         return ['correo.pedidos'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'carrier' => Schema::string(nullable: true),
+            'tracking_number' => Schema::string(nullable: true),
+            'product_name' => Schema::string(nullable: true),
+            'status' => Schema::string(nullable: true),
+        ]);
+    }
+
+    /** Saves the package it finds for tracking: Skynet's own data only. */
+    public function effect(): Effect
+    {
+        return Effect::Internal;
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Guardar el seguimiento del paquete de un email de Amazon';
     }
 
     public function description(): string

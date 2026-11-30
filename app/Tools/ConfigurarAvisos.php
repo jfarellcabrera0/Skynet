@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Reminders\EventCategory;
 use App\Reminders\ReminderPlanner;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -18,7 +19,7 @@ use InvalidArgumentException;
  * un mes antes") as a rule, then re-plans so upcoming events follow it.
  * Internal effect: it only changes Skynet's own schedule.
  */
-class ConfigurarAvisos implements DeclaresEffect, HasExampleArguments, Routable, Tool
+class ConfigurarAvisos implements DeclaresEffect, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly ReminderPlanner $planner) {}
 
@@ -31,6 +32,16 @@ class ConfigurarAvisos implements DeclaresEffect, HasExampleArguments, Routable,
     public function routes(): array
     {
         return ['agenda.avisos'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'status' => Schema::string(),
+            'patron' => Schema::string(),
+            'dias_antes' => Schema::list(Schema::integer()),
+            'avisos_reprogramados' => Schema::integer(),
+        ]);
     }
 
     public function description(): string

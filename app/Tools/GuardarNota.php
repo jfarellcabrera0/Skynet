@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Services\Notes\NotesIndexerService;
 use App\Services\Notes\Vaults;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -28,7 +29,7 @@ use InvalidArgumentException;
  * vault. After a successful write the note is re-indexed immediately (D6) so
  * buscar_notas can recall it without waiting for the 15-minute job.
  */
-class GuardarNota implements DeclaresEffect, HasExampleArguments, Routable, Tool
+class GuardarNota implements DeclaresEffect, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function __construct(
         private readonly NotesIndexerService $notesIndexer,
@@ -43,6 +44,11 @@ class GuardarNota implements DeclaresEffect, HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['conocimiento.guardar'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['status' => Schema::string(), 'path' => Schema::string()]);
     }
 
     public function description(): string

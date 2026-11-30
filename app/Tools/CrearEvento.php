@@ -7,6 +7,7 @@ use App\Services\Google\CalendarEventsWriter;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -17,7 +18,7 @@ use InvalidArgumentException;
  * Creates an event in Google Calendar. External effect: the approval gate
  * asks the owner first unless a pre-approval covers the call.
  */
-class CrearEvento implements DeclaresEffect, HasExampleArguments, Routable, Tool
+class CrearEvento implements DeclaresEffect, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly CalendarEventsWriter $writer) {}
 
@@ -30,6 +31,17 @@ class CrearEvento implements DeclaresEffect, HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['agenda.crear'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'status' => Schema::string(),
+            'titulo' => Schema::string(),
+            'inicio' => Schema::string(nullable: true),
+            'fin' => Schema::string(nullable: true),
+            'enlace' => Schema::string(nullable: true),
+        ]);
     }
 
     public function description(): string

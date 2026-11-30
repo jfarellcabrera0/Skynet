@@ -4,6 +4,8 @@ namespace App\Tools;
 
 use App\Services\Opencode\Exceptions\OpencodeConnectionException;
 use App\Services\Opencode\OpencodeStatusReader;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 
@@ -13,7 +15,7 @@ use App\Tools\Contracts\Tool;
  * A down or non-2xx server translates to a structured 'opencode_unavailable'
  * so the conversation never breaks (R-5).
  */
-final class ConsultarEstadoOpencode implements Routable, Tool
+final class ConsultarEstadoOpencode implements DescribesCall, DescribesOutput, Routable, Tool
 {
     public function __construct(private readonly OpencodeStatusReader $reader) {}
 
@@ -26,6 +28,26 @@ final class ConsultarEstadoOpencode implements Routable, Tool
     public function routes(): array
     {
         return ['sistema'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'status' => Schema::string(),
+            'sessions' => Schema::list(Schema::object([
+                'id' => Schema::string(),
+                'title' => Schema::string(),
+                'status' => Schema::string(),
+                'last_activity' => [],
+                'summary' => Schema::string(),
+            ])),
+            'message' => Schema::string(),
+        ], ['status', 'sessions']);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Ver el estado de OpenCode';
     }
 
     public function description(): string

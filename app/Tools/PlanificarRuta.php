@@ -3,6 +3,8 @@
 namespace App\Tools;
 
 use App\Models\User;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -15,7 +17,7 @@ use InvalidArgumentException;
  * "¿Cuánto tardo a la oficina?" / "¿A qué hora salgo para llegar a las 9?".
  * Uses the owner's own trip history first, then the local trip planner.
  */
-class PlanificarRuta implements HasExampleArguments, Routable, Tool
+class PlanificarRuta implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function __construct(
         private readonly DestinationResolver $resolver,
@@ -31,6 +33,25 @@ class PlanificarRuta implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['lugares.ruta'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'origen' => Schema::string(),
+            'destino' => Schema::string(),
+            'minutos' => Schema::number(),
+            'fuente' => Schema::string(),
+            'detalle' => [],
+            'llegar_a' => Schema::string(),
+            'salir_a' => Schema::string('Hora a la que salir, si se pidió una hora de llegada'),
+            'margen_minutos' => Schema::integer(),
+        ], ['origen', 'destino', 'minutos', 'fuente']);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Calcular cuánto se tarda en llegar a '.(is_string($args['destino'] ?? null) ? $args['destino'] : '').(is_string($args['llegar_a'] ?? null) ? ' para llegar a las '.substr($args['llegar_a'], -5) : '');
     }
 
     public function description(): string

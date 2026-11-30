@@ -2,11 +2,14 @@
 
 namespace App\Tools\Dummy;
 
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
+use App\Tools\Schema;
 
-class CalculateSum implements HasExampleArguments, Routable, Tool
+class CalculateSum implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function name(): string
     {
@@ -17,6 +20,16 @@ class CalculateSum implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['dev.suma'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['a' => Schema::number(), 'b' => Schema::number(), 'sum' => Schema::number()]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Sumar '.(is_scalar($args['a'] ?? null) ? $args['a'] : '?').' + '.(is_scalar($args['b'] ?? null) ? $args['b'] : '?');
     }
 
     public function description(): string

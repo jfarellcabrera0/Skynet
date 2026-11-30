@@ -6,9 +6,11 @@ use App\Approvals\ApprovalGate;
 use App\Approvals\Effect;
 use App\Models\Workflow;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
+use App\Tools\Schema;
 use App\Tools\ToolRegistry;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -21,7 +23,7 @@ use InvalidArgumentException;
  * asks once for the whole workflow when any step is external; the steps
  * then run directly. A step whose tool is gone marks the workflow broken.
  */
-class WorkflowTool implements DeclaresEffect, HasExampleArguments, Routable, Tool
+class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly Workflow $workflow) {}
 
@@ -34,6 +36,11 @@ class WorkflowTool implements DeclaresEffect, HasExampleArguments, Routable, Too
     public function routes(): array
     {
         return ['flujo.'.$this->name()];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::any('Los resultados de cada paso del flujo');
     }
 
     public function description(): string

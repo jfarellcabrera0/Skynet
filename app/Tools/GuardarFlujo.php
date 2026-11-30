@@ -6,6 +6,7 @@ use App\Approvals\ApprovalGate;
 use App\Approvals\Effect;
 use App\Models\User;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use App\Workflows\WorkflowRecorder;
@@ -15,7 +16,7 @@ use InvalidArgumentException;
  * Saves the last multi-tool turn as a reusable workflow, after the owner
  * said yes to "¿Quieres que lo guarde como flujo…?".
  */
-class GuardarFlujo implements DeclaresEffect, Routable, Tool
+class GuardarFlujo implements DeclaresEffect, DescribesOutput, Routable, Tool
 {
     public function __construct(
         private readonly WorkflowRecorder $recorder,
@@ -31,6 +32,11 @@ class GuardarFlujo implements DeclaresEffect, Routable, Tool
     public function routes(): array
     {
         return ['auto.oferta_flujo_pendiente'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::any();
     }
 
     public function description(): string
