@@ -159,6 +159,17 @@ The Android [OwnTracks](https://owntracks.org) app posts each GPS fix to `POST /
 3. (Optional) Name places automatically with a local geocoder: `docker compose --profile geo up -d nominatim` (the first import of Catalonia takes a while), then set `NOMINATIM_BASE_URL=http://nominatim:8080` (from the app container) or `http://127.0.0.1:8088` (from the host). Without it, name places in chat: "esto es el gimnasio".
 4. In OwnTracks: Preferences → Connection → Mode **HTTP**, URL `https://<your-pc>.<tailnet>.ts.net:8444/ingest/owntracks`, and the username and password from step 1. Under Advanced, a locator interval of 120 s in move mode catches short stops.
 
+## Android apps
+
+The Android apps (`android/`) reach Skynet under `/mobile` only, over Tailscale. Each phone pairs once and then sends its own device token. There are two apps: the production app (chat, voice and settings) and the test lab, which can also run tools directly.
+
+1. Expose **only that path** to your tailnet: `tailscale serve --bg --https=8446 --set-path=/mobile http://127.0.0.1:8010/mobile` (use your `APP_PORT`). Run it from PowerShell, because Git Bash rewrites the path.
+2. Set `MOBILE_PUBLIC_URL=https://<your-pc>.<tailnet>.ts.net:8446` in `.env`.
+3. Run `php artisan device:pair "My phone"` (add `--lab` for the test lab). Scan the QR code in the app within 10 minutes. The code works once. On a light terminal, add `--light`.
+4. `php artisan device:list` shows the paired phones. `php artisan device:revoke <id>` cuts one off at once.
+
+Only SHA-256 hashes of codes and tokens are stored. The mobile routes reuse the web app's controllers (`/mobile/chat`, `/mobile/chat/history`, `/mobile/tts`, and with `--lab`, `/mobile/tools`), so a turn from the phone is the same turn as one from the browser.
+
 ## Voice models
 
 The local STT/TTS models are **gitignored** (`public/models/`) and fetched once by:
