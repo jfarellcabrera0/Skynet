@@ -58,6 +58,11 @@ data class ChatUiState(
 /** Remembers the open thread between launches. */
 interface ChatPrefs {
     var sessionId: String?
+
+    companion object {
+        /** The phone's stored choice, shared by the chat screen and the hands-free service. */
+        fun of(context: Context): ChatPrefs = SharedChatPrefs(context)
+    }
 }
 
 private class SharedChatPrefs(context: Context) : ChatPrefs {

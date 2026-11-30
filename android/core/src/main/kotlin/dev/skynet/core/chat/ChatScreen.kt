@@ -81,6 +81,7 @@ fun ChatScreen(
     title: String = stringResource(R.string.chat_title),
     statusLine: String? = null,
     header: @Composable () -> Unit = {},
+    topActions: @Composable RowScope.() -> Unit = {},
     inputExtras: @Composable RowScope.() -> Unit = {},
 ) {
     val drawer = rememberDrawerState(DrawerValue.Closed)
@@ -139,6 +140,7 @@ fun ChatScreen(
                     }
                 },
                 actions = {
+                    topActions()
                     IconButton(onClick = onNewSession) {
                         Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.chat_new_thread))
                     }

@@ -48,6 +48,12 @@ interface ChatApi {
     suspend fun tts(text: String): ByteArray
 }
 
+/** Hands-free wake word check on the PC; [SkynetClient] over HTTP. */
+interface VoiceApi {
+    /** Did this short clip (16 kHz WAV) hold the wake word, and what followed it? */
+    suspend fun wake(wav: ByteArray): WakeResponse
+}
+
 /**
  * Client for the app's /mobile API. [baseUrl] already ends in /mobile.
  * Every call but [pair] sends the device token as a Bearer token.
@@ -56,7 +62,14 @@ class SkynetClient(
     private val baseUrl: String,
     private val token: String? = null,
     private val http: OkHttpClient = defaultHttp,
-) : SkynetApi, ChatApi {
+) : SkynetApi, ChatApi, VoiceApi {
+    override suspend fun wake(wav: ByteArray): WakeResponse {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("audio", "wake.wav", wav.toRequestBody(WAV))
+            .build()
+        return json.decodeFromString(WakeResponse.serializer(), post("/voice/wake", form))
+    }
+
     override suspend fun chat(message: String, sessionId: String?, tools: List<String>?): ChatResponse {
         val body = json.encodeToString(ChatRequest.serializer(), ChatRequest(message, sessionId, tools))
         return json.decodeFromString(ChatResponse.serializer(), post("/chat", body.toRequestBody(JSON)))

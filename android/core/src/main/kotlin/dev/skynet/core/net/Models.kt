@@ -109,3 +109,7 @@ internal data class ChatRequest(
 
 @Serializable
 internal data class TtsRequest(val text: String)
+
+/** Whether a hands-free clip woke Skynet, and the command said after the wake word. */
+@Serializable
+data class WakeResponse(val matched: Boolean, val command: String = "", val transcript: String? = null)
