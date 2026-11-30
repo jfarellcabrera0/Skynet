@@ -64,10 +64,11 @@ class WorkflowEngine
     }
 
     /**
-     * Effect steps that completed in a run, by path, so resuming it never
-     * repeats them.
+     * Steps that completed in a run, by path, so resuming it never repeats
+     * an effect. StepPolicy reuses one only for the same tool at the same
+     * path (a repaired graph may have moved things).
      *
-     * @return array<string, array<string, mixed>>
+     * @return array<string, array{tool: string, result: array<string, mixed>}>
      */
     public static function reusable(?WorkflowRun $run): array
     {
@@ -79,7 +80,7 @@ class WorkflowEngine
 
         foreach ($run->steps ?? [] as $step) {
             if (in_array($step['mode'] ?? null, ['run', 'retried', 'reused'], true) && is_array($step['result'] ?? null) && ! isset($step['result']['error'])) {
-                $reuse[(string) $step['path']] = $step['result'];
+                $reuse[(string) $step['path']] = ['tool' => (string) $step['tool'], 'result' => $step['result']];
             }
         }
 

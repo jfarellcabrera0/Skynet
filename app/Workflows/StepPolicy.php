@@ -33,7 +33,7 @@ use Illuminate\Http\Client\ConnectionException;
 final class StepPolicy
 {
     /**
-     * @param  array<string, array<string, mixed>>  $reuse  path => result of an effect step completed in the run being resumed
+     * @param  array<string, array{tool: string, result: array<string, mixed>}>  $reuse  path => a step completed in the run being resumed
      */
     public function __construct(
         private readonly ?int $userId = null,
@@ -60,8 +60,8 @@ final class StepPolicy
 
         $effect = ApprovalGate::effectOf($tool);
 
-        if ($effect !== Effect::Read && isset($this->reuse[$path])) {
-            return ['result' => $this->reuse[$path], 'mode' => 'reused'];
+        if ($effect !== Effect::Read && ($this->reuse[$path]['tool'] ?? null) === $tool->name()) {
+            return ['result' => $this->reuse[$path]['result'], 'mode' => 'reused'];
         }
 
         if ($effect === Effect::External && ($this->gateExternal || WorkflowGraph::runtimeReferences($raw) !== [])) {

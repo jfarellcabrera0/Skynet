@@ -2,6 +2,7 @@
 
 namespace App\Workflows;
 
+use App\Approvals\ApprovalGate;
 use App\Approvals\Effect;
 use App\Models\Workflow;
 use App\Tools\Contracts\DeclaresEffect;
@@ -150,9 +151,11 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
         foreach (WorkflowGraph::toolNodes($graph) as $node) {
             if (! $registry->has((string) $node['tool'])) {
                 $this->workflow->update(['status' => Workflow::BROKEN]);
+                $failure = ['path' => (string) $node['id'], 'id' => (string) $node['id'], 'tool' => (string) $node['tool'], 'error' => 'unknown_tool', 'message' => "La herramienta [{$node['tool']}] ya no existe."];
 
-                return ['error' => 'flujo_roto', 'herramienta' => $node['tool'],
-                    'instrucciones' => 'Una herramienta de este flujo ya no existe; el flujo se ha desactivado.'];
+                return array_filter(['error' => 'flujo_roto', 'herramienta' => $node['tool'],
+                    'instrucciones' => 'Una herramienta de este flujo ya no existe; el flujo se ha desactivado.',
+                    'reparacion' => $this->repair($failure, $parameters)]);
             }
         }
 
@@ -161,6 +164,30 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
         // A failed step surfaces as an error, so the model reports it; a step
         // waiting for approval surfaces as a pending approval, so the model
         // asks the user and calls confirmar_accion with its accion_id.
-        return [...($run->ok() ? [] : ['error' => 'paso_fallido']), ...$run->pendingApproval(), 'flujo' => $this->workflow->name, 'ejecucion' => $record->id, ...$run->toArray()];
+        // A failure caused by the graph itself comes back with a proposed fix.
+        $repair = ! $run->ok() && $run->failure !== null ? $this->repair($run->failure, $parameters) : null;
+
+        return array_filter([
+            ...($run->ok() ? [] : ['error' => 'paso_fallido']),
+            ...$run->pendingApproval(),
+            'flujo' => $this->workflow->name,
+            'ejecucion' => $record->id,
+            ...$run->toArray(),
+            'reparacion' => $repair,
+        ], fn (mixed $v): bool => $v !== null);
+    }
+
+    /**
+     * @param  array<string, mixed>  $failure
+     * @param  array<string, mixed>  $parameters
+     * @return array<string, mixed>|null
+     */
+    private function repair(array $failure, array $parameters): ?array
+    {
+        try {
+            return app(WorkflowRepair::class)->propose($this->workflow->fresh() ?? $this->workflow, $failure, $parameters, app(ApprovalGate::class)->sessionId());
+        } catch (\Throwable) {
+            return null; // the failure is still reported
+        }
     }
 }
