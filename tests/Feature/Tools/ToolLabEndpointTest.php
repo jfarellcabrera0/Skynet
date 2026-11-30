@@ -153,3 +153,14 @@ it('refuses requests for an unknown host', function () {
     $this->postJson('http://evil.example/tools/get_current_time', ['arguments' => (object) []])
         ->assertForbidden();
 });
+
+it('refuses a text/plain body that only mentions json', function () {
+    $this->call('POST', '/tools/recordar_preferencia', [], [], [], ['CONTENT_TYPE' => 'text/plain; x=/json'], '{"arguments":{"preferencia":"prueba"}}')
+        ->assertStatus(415);
+});
+
+it('refuses a request the browser marks as cross-site', function () {
+    $this->withHeader('Sec-Fetch-Site', 'cross-site')
+        ->postJson('/tools/get_current_time', ['arguments' => (object) []])
+        ->assertForbidden();
+});
