@@ -4,6 +4,7 @@ namespace App\Routing;
 
 use App\Models\PendingAction;
 use App\Models\WorkflowOffer;
+use App\Models\WorkflowPlan;
 use App\Services\Brain\ChatModel;
 use App\Tools\ToolRegistry;
 use Carbon\CarbonImmutable;
@@ -26,7 +27,7 @@ use Illuminate\Support\Facades\Log;
 class ToolRouter
 {
     /** State conditions for "auto.<condition>" routes. */
-    public const AUTO_CONDITIONS = ['aprobacion_pendiente', 'oferta_flujo_pendiente'];
+    public const AUTO_CONDITIONS = ['siempre', 'aprobacion_pendiente', 'oferta_flujo_pendiente', 'plan_pendiente'];
 
     private const NONE = 'ninguna';
 
@@ -122,7 +123,11 @@ class ToolRouter
             return $this->widen($tree, $auto, 'fallback_uncertain');
         }
 
-        return $this->result($tree, $leaves, $auto, $leaves === [] ? 'none' : 'routed');
+        if ($leaves === []) {
+            return $this->result($tree, [], array_values(array_diff($auto, $tree->autoTools('siempre'))), 'none');
+        }
+
+        return $this->result($tree, $leaves, $auto, 'routed');
     }
 
     /**
@@ -350,6 +355,10 @@ class ToolRouter
 
     private function holds(string $condition, RoutingContext $context): bool
     {
+        if ($condition === 'siempre') {
+            return true;
+        }
+
         if ($context->sessionId === null) {
             return false;
         }
@@ -366,6 +375,7 @@ class ToolRouter
                 ->whereNull('accepted_at')
                 ->where('created_at', '>=', CarbonImmutable::now()->subDay())
                 ->exists(),
+            'plan_pendiente' => WorkflowPlan::pendingFor($context->sessionId, $context->userId) !== null,
             default => false,
         };
     }

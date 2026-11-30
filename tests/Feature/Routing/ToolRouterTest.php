@@ -2,6 +2,7 @@
 
 use App\Models\PendingAction;
 use App\Models\User;
+use App\Models\WorkflowPlan;
 use App\Routing\DecisionEngine;
 use App\Routing\RouteResult;
 use App\Routing\RoutingContext;
@@ -31,7 +32,7 @@ it('routes a single-leaf domain in one call', function () {
 
     expect($route->reason)->toBe('routed')
         ->and($route->leaves)->toBe(['memoria'])
-        ->and($route->tools)->toBe(['recordar_preferencia'])
+        ->and($route->tools)->toBe(['recordar_preferencia', 'planificar_flujo'])
         ->and($route->decisionCalls)->toBe(1);
 });
 
@@ -55,7 +56,7 @@ it('asks a second question among the leaves of the domain', function () {
         ->and($route->decisionCalls)->toBe(2)
         ->and($laya->calls[1]['questions']['hoja']['criteria'])->toBe(config('routing.domains.agenda.leaves'))
         ->and($route->leaves)->toBe(['agenda.crear'])
-        ->and($route->tools)->toBe(['listar_eventos_calendario', 'crear_evento']);
+        ->and($route->tools)->toBe(['listar_eventos_calendario', 'crear_evento', 'planificar_flujo']);
 });
 
 it('offers the candidate leaves when the second question is unsure', function () {
@@ -64,7 +65,7 @@ it('offers the candidate leaves when the second question is unsure', function ()
     $route = routeWith($laya, 'Lo de Amazon');
 
     expect($route->leaves)->toBe(['correo.leer', 'correo.pedidos'])
-        ->and($route->tools)->toBe(['buscar_correos', 'leer_correo', 'extraer_tracking_amazon']);
+        ->and($route->tools)->toBe(['buscar_correos', 'leer_correo', 'extraer_tracking_amazon', 'planificar_flujo']);
 });
 
 it('offers every routable tool when the domain is unsure', function () {
@@ -170,7 +171,7 @@ it('offers the dummy tools when the dev domain is enabled', function () {
     config(['routing.disabled_domains' => []]);
     $laya = new Laya(['dominio' => Laya::choice('dev'), 'hoja' => Laya::choice('suma')]);
 
-    expect(routeWith($laya, 'Suma 2 y 3')->tools)->toBe(['calculate_sum']);
+    expect(routeWith($laya, 'Suma 2 y 3')->tools)->toBe(['calculate_sum', 'planificar_flujo']);
 });
 
 it('does nothing when routing is off', function () {
@@ -182,4 +183,18 @@ it('does nothing when routing is off', function () {
     expect($route->reason)->toBe('disabled')
         ->and($route->tools)->toBeNull()
         ->and($laya->calls)->toBe([]);
+});
+
+it('always offers planificar_flujo, except for plain chat, and aprobar_plan while a plan waits', function () {
+    $user = User::create(['name' => 'Tester', 'email' => 'tester@example.com']);
+    WorkflowPlan::create([
+        'user_id' => $user->id, 'session_id' => 's1', 'objective' => 'x', 'name' => 'x', 'description' => 'x',
+        'parameters' => [], 'graph' => ['version' => 2, 'steps' => []], 'status' => 'pending',
+    ]);
+
+    $memory = routeWith(new Laya(['dominio' => Laya::choice('memoria')]), 'Recuerda esto', new RoutingContext(sessionId: 's1', userId: $user->id));
+    $chat = routeWith(new Laya(['dominio' => Laya::choice('ninguna')]), 'Sí', new RoutingContext(sessionId: 's1', userId: $user->id));
+
+    expect($memory->tools)->toBe(['recordar_preferencia', 'planificar_flujo', 'aprobar_plan'])
+        ->and($chat->tools)->toBe(['aprobar_plan']);
 });

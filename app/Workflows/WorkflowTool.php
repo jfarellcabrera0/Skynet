@@ -13,7 +13,6 @@ use App\Tools\Schema;
 use App\Tools\ToolRegistry;
 use App\Workflows\Graph\GraphDescriber;
 use App\Workflows\Graph\RefResolver;
-use App\Workflows\Graph\RunResult;
 use App\Workflows\Graph\UnresolvedReference;
 use App\Workflows\Graph\WorkflowGraph;
 use Carbon\CarbonImmutable;
@@ -162,9 +161,6 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
         // A failed step surfaces as an error, so the model reports it; a step
         // waiting for approval surfaces as a pending approval, so the model
         // asks the user and calls confirmar_accion with its accion_id.
-        $waiting = $run->status === RunResult::WAITING && $run->steps !== [] ? $run->steps[array_key_last($run->steps)]['result'] : [];
-        $pending = array_intersect_key($waiting, array_flip(['status', 'accion_id', 'resumen', 'instrucciones']));
-
-        return [...($run->ok() ? [] : ['error' => 'paso_fallido']), ...$pending, 'flujo' => $this->workflow->name, 'ejecucion' => $record->id, ...$run->toArray()];
+        return [...($run->ok() ? [] : ['error' => 'paso_fallido']), ...$run->pendingApproval(), 'flujo' => $this->workflow->name, 'ejecucion' => $record->id, ...$run->toArray()];
     }
 }

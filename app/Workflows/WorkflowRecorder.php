@@ -28,7 +28,7 @@ use InvalidArgumentException;
 class WorkflowRecorder
 {
     /** Tools that are never part of a recipe. */
-    private const EXCLUDED = ['guardar_flujo', 'confirmar_accion', 'guardar_nota'];
+    private const EXCLUDED = ['guardar_flujo', 'confirmar_accion', 'guardar_nota', 'planificar_flujo', 'aprobar_plan'];
 
     private const RESULT_BYTES_CAP = 20000;
 
@@ -86,14 +86,8 @@ class WorkflowRecorder
             return ['error' => 'nada_que_guardar', 'instrucciones' => 'No hay ningún turno reciente que guardar como flujo.'];
         }
 
-        $slug = Str::limit(Str::slug($name, '_'), 30, '');
-
-        if ($slug === '') {
+        if (Str::slug($name, '_') === '') {
             throw new InvalidArgumentException('guardar_flujo requires a nombre.');
-        }
-
-        if (Workflow::query()->where('name', $slug)->exists()) {
-            return ['error' => 'nombre_en_uso', 'nombre' => $slug];
         }
 
         $values = [];
@@ -136,21 +130,49 @@ class WorkflowRecorder
         }
 
         $params = array_map(fn (string $name, string $value): array => ['name' => $name, 'description' => 'p. ej. '.mb_substr($value, 0, 80)], array_keys($values), $values);
+        $result = $this->store($user, $name, $description, $params, $graph, $offer->id);
+
+        if (($result['status'] ?? null) === 'saved') {
+            $offer->update(['accepted_at' => CarbonImmutable::now()]);
+        }
+
+        return $result;
+    }
+
+    /**
+     * Saves a validated graph as an active workflow (from a recorded turn or
+     * an approved plan) and mirrors it in the vault.
+     *
+     * @param  list<array{name: string, description: string}>  $params
+     * @param  array<string, mixed>  $graph
+     * @return array<string, mixed>
+     */
+    public function store(User $user, string $name, string $description, array $params, array $graph, ?int $offerId = null): array
+    {
+        $slug = Str::limit(Str::slug($name, '_'), 30, '');
+
+        if ($slug === '') {
+            return ['error' => 'nombre_vacio'];
+        }
+
+        if (Workflow::query()->where('name', $slug)->exists()) {
+            return ['error' => 'nombre_en_uso', 'nombre' => $slug];
+        }
+
         $steps = WorkflowGraph::flatten($graph);
 
         $workflow = Workflow::create([
             'user_id' => $user->id,
-            'workflow_offer_id' => $offer->id,
+            'workflow_offer_id' => $offerId,
             'name' => $slug,
             'description' => mb_substr(trim($description) !== '' ? trim($description) : $name, 0, 500),
-            'parameters' => $params,
+            'parameters' => array_map(fn (array $p): array => ['name' => $p['name'], 'description' => $p['description']], $params),
             'steps' => $steps,
             'graph' => $graph,
             'signature' => self::signature($steps),
             'status' => Workflow::ACTIVE,
         ]);
 
-        $offer->update(['accepted_at' => CarbonImmutable::now()]);
         $this->mirror($workflow);
 
         return [

@@ -24,6 +24,10 @@ return [
     'retry_backoff_ms' => [200, 800],
     'transient_errors' => ['connection_failed', 'google_api_error', 'opencode_unavailable', 'timeout'],
 
+    // Brain answers the planner may use for one plan (the first plus fixes
+    // after validation problems or a dry-run plan bug).
+    'plan_attempts' => 3,
+
     // Failed runs in a row before a workflow is hidden as needing repair.
     'failures_before_repair' => 2,
 

@@ -3,6 +3,7 @@
 namespace App\Services\Ollama;
 
 use App\Services\Brain\ChatModel;
+use App\Services\Brain\StructuredChatModel;
 use Illuminate\Http\Client\ConnectionException as HttpClientConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -13,8 +14,20 @@ use Illuminate\Support\Facades\Http;
  * assistant message. Typed exception on connect-timeout / 5xx — never a
  * silent fallback.
  */
-class OllamaClient implements ChatModel
+class OllamaClient implements ChatModel, StructuredChatModel
 {
+    public function chatJson(array $messages, array $schema): array
+    {
+        $message = $this->complete($messages, [], ['format' => $schema]);
+        $decoded = json_decode((string) ($message['content'] ?? ''), true);
+
+        if (! is_array($decoded)) {
+            throw new OllamaConnectionException('Ollama did not answer JSON: '.mb_substr((string) ($message['content'] ?? ''), 0, 200));
+        }
+
+        return $decoded;
+    }
+
     /**
      * @param  array<int, array{role:string,content:string}>  $messages
      * @param  array<int, array<string, mixed>>  $tools  JSON-Schema tool definitions (Ollama format)
@@ -23,6 +36,17 @@ class OllamaClient implements ChatModel
      * @throws OllamaConnectionException on unreachable host or 5xx response
      */
     public function chat(array $messages, array $tools = []): array
+    {
+        return $this->parseMessage($this->complete($messages, $tools));
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @param  array<int, array<string, mixed>>  $tools
+     * @param  array<string, mixed>  $extra  payload overrides
+     * @return array<string, mixed> the raw assistant message
+     */
+    private function complete(array $messages, array $tools, array $extra = []): array
     {
         $payload = [
             'model' => config('ollama.model'),
@@ -36,6 +60,8 @@ class OllamaClient implements ChatModel
         if ($tools !== []) {
             $payload['tools'] = $tools;
         }
+
+        $payload = [...$payload, ...$extra];
 
         try {
             $response = Http::timeout(120)
@@ -66,7 +92,7 @@ class OllamaClient implements ChatModel
             );
         }
 
-        return $this->parseMessage($response->json('message', []));
+        return (array) $response->json('message', []);
     }
 
     /**

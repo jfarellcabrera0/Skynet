@@ -14,9 +14,36 @@ use Illuminate\Support\Facades\Http;
  * with the id of the call it answers (results follow their calls in order).
  * Typed exception on connect failure or non-2xx, never a silent fallback.
  */
-class LlamaServerChatClient implements ChatModel
+class LlamaServerChatClient implements ChatModel, StructuredChatModel
 {
     public function chat(array $messages, array $tools = []): array
+    {
+        return self::parseMessage($this->complete($messages, $tools));
+    }
+
+    public function chatJson(array $messages, array $schema): array
+    {
+        // A plan is longer than a chat answer; json_schema also needs room.
+        $message = $this->complete($messages, [], [
+            'response_format' => ['type' => 'json_schema', 'json_schema' => ['name' => 'answer', 'schema' => $schema]],
+            'max_tokens' => max(2048, (int) config('brain.llama.max_tokens')),
+        ]);
+        $decoded = json_decode((string) ($message['content'] ?? ''), true);
+
+        if (! is_array($decoded)) {
+            throw new BrainConnectionException('The brain did not answer JSON: '.mb_substr((string) ($message['content'] ?? ''), 0, 200));
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * @param  array<int, array<string, mixed>>  $messages
+     * @param  array<int, array<string, mixed>>  $tools
+     * @param  array<string, mixed>  $extra  payload overrides
+     * @return array<string, mixed> the raw assistant message
+     */
+    private function complete(array $messages, array $tools, array $extra = []): array
     {
         $payload = [
             'model' => config('brain.llama.model'),
@@ -35,6 +62,7 @@ class LlamaServerChatClient implements ChatModel
             $payload['tools'] = $tools;
         }
 
+        $payload = [...$payload, ...$extra];
         $url = rtrim((string) config('brain.llama.base_url'), '/').'/v1/chat/completions';
 
         try {
@@ -54,7 +82,7 @@ class LlamaServerChatClient implements ChatModel
             );
         }
 
-        return self::parseMessage((array) $response->json('choices.0.message', []));
+        return (array) $response->json('choices.0.message', []);
     }
 
     /**

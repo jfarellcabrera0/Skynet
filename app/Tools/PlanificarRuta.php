@@ -51,7 +51,14 @@ class PlanificarRuta implements DescribesCall, DescribesOutput, HasExampleArgume
 
     public function describe(array $args): string
     {
-        return 'Calcular cuánto se tarda en llegar a '.(is_string($args['destino'] ?? null) ? $args['destino'] : '').(is_string($args['llegar_a'] ?? null) ? ' para llegar a las '.substr($args['llegar_a'], -5) : '');
+        $arrive = is_string($args['llegar_a'] ?? null) ? $args['llegar_a'] : null;
+        $when = match (true) {
+            $arrive === null => '',
+            preg_match('/\d{2}:\d{2}$/', $arrive) === 1 => ' para llegar a las '.substr($arrive, -5),
+            default => ' para llegar a tiempo ('.$arrive.')',
+        };
+
+        return 'Calcular cuánto se tarda en llegar a '.(is_string($args['destino'] ?? null) ? $args['destino'] : '').$when;
     }
 
     public function description(): string

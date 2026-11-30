@@ -49,7 +49,8 @@ memoria       → recordar_preferencia
 sistema       → consultar_estado_opencode
 flujo         (dynamic: one leaf per saved workflow, criteria = its description)
 dev           (disabled) get_current_time, calculate_sum, get_weather_mock
-auto          aprobacion_pendiente → confirmar_accion; oferta_flujo_pendiente → guardar_flujo
+auto          siempre → planificar_flujo (not on plain chat); aprobacion_pendiente → confirmar_accion;
+              oferta_flujo_pendiente → guardar_flujo; plan_pendiente → aprobar_plan
 ```
 
 A leaf is a **set of tools**, not one tool. A tool that needs an id from another tool shares the leaf with it: `leer_correo` needs `buscar_correos`, and `nombrar_lugar` needs `donde_estuve`.

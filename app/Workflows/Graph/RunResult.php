@@ -39,6 +39,22 @@ final class RunResult
     }
 
     /**
+     * When the run waits for a step's own approval, that step's pending
+     * approval (status, accion_id, resumen, instrucciones), so the model asks
+     * the user and calls confirmar_accion; else empty.
+     *
+     * @return array<string, mixed>
+     */
+    public function pendingApproval(): array
+    {
+        if ($this->status !== self::WAITING || $this->steps === []) {
+            return [];
+        }
+
+        return array_intersect_key($this->steps[array_key_last($this->steps)]['result'], array_flip(['status', 'accion_id', 'resumen', 'instrucciones']));
+    }
+
+    /**
      * Compact form for the model: step results without the arguments.
      *
      * @return array<string, mixed>
