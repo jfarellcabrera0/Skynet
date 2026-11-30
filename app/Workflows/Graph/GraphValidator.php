@@ -2,6 +2,8 @@
 
 namespace App\Workflows\Graph;
 
+use App\Approvals\ApprovalGate;
+use App\Approvals\Effect;
 use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Schema;
 use App\Tools\ToolRegistry;
@@ -151,6 +153,7 @@ final class GraphValidator
         }
 
         $tool = $this->registry->get($name);
+        $external = ApprovalGate::effectOf($tool) === Effect::External;
         $schema = $tool->schema();
         $properties = Schema::properties($schema);
         $args = $node['args'] ?? [];
@@ -174,6 +177,13 @@ final class GraphValidator
             }
 
             $this->argument($value, $properties[$key], $scope, "{$where}.args.{$key}");
+
+            // The approval of a run shows parameters and dates, not values
+            // that only exist at run time (an email subject could come from
+            // anyone), so an external call may not depend on them.
+            if ($external && WorkflowGraph::runtimeReferences($value) !== []) {
+                $this->problems[] = "{$where}: [{$name}] affects others, so `{$key}` can't use run-time results; only parameters and dates.";
+            }
 
             if (preg_match('/(^|_)id$/', (string) $key) === 1 && $value !== '' && $value !== null && References::collect($value) === []) {
                 $this->warnings[] = "{$where}: `{$key}` is a fixed value; an id usually comes from an earlier step's result.";

@@ -14,7 +14,9 @@ use Carbon\CarbonImmutable;
  * 1. values the user named become parameters (`{{param.ciudad}}`);
  * 2. a value an earlier step returned becomes a reference to it, e.g. the
  *    message id leer_correo got from buscar_correos becomes
- *    `{{paso1.messages.0.id}}` (needs the recorded results);
+ *    `{{paso1.messages.0.id}}` (needs the recorded results). Into a step
+ *    with an effect only ids are bound: free text from a result (an email
+ *    subject) stays the fixed value the user saw, never run-time data;
  * 3. a date near the day of the turn becomes a relative date, so a saved
  *    "mañana" stays tomorrow (`{{date:today+1}}`).
  */
@@ -23,10 +25,11 @@ final class RecordedTurn
     /**
      * @param  list<array{tool: string, arguments: array<string, mixed>, result?: array<string, mixed>}>  $steps
      * @param  array<string, string>  $parameters  name => the literal value it replaces
+     * @param  (callable(string): bool)|null  $readOnly  whether a tool only reads (default: none do)
      * @return array{graph: array{version: int, steps: list<array<string, mixed>>}, missing: list<string>}
      *                                                                                                     missing: parameters whose value no argument contains
      */
-    public static function toGraph(array $steps, array $parameters, CarbonImmutable $recordedAt): array
+    public static function toGraph(array $steps, array $parameters, CarbonImmutable $recordedAt, ?callable $readOnly = null): array
     {
         $nodes = [];
         $found = array_fill_keys(array_keys($parameters), false);
@@ -39,7 +42,7 @@ final class RecordedTurn
                 $found[$name] = $found[$name] || $hit;
             }
 
-            $args = self::bind($args, array_slice($steps, 0, $i), $nodes);
+            $args = self::bind($args, array_slice($steps, 0, $i), $nodes, $readOnly !== null && $readOnly($step['tool']));
             $args = self::relativeDates($args, $recordedAt);
 
             $nodes[] = ['id' => 'paso'.($i + 1), 'tool' => $step['tool'], 'args' => $args];
@@ -84,11 +87,11 @@ final class RecordedTurn
      * @param  list<array<string, mixed>>  $nodes
      * @return array<string, mixed>
      */
-    private static function bind(array $args, array $earlier, array $nodes): array
+    private static function bind(array $args, array $earlier, array $nodes, bool $readOnly): array
     {
         foreach ($args as $key => $value) {
             $isId = preg_match('/(^|_)id$/', (string) $key) === 1;
-            $bindable = (is_string($value) && ! str_contains($value, '{{') && (mb_strlen($value) >= 6 || ($isId && $value !== '')))
+            $bindable = (is_string($value) && ! str_contains($value, '{{') && (($readOnly && mb_strlen($value) >= 6) || ($isId && $value !== '')))
                 || (is_int($value) && $isId);
 
             if (! $bindable) {

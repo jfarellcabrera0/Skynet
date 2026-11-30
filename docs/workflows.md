@@ -65,6 +65,7 @@ Conditions are deterministic checks over run data. No model decides an edge at r
 - Every tool exists and may be used in a workflow (`confirmar_accion`, `guardar_flujo` and other `flujo_*` tools may not), and its arguments fit its schema.
 - Every reference points to a declared parameter, a valid date expression, the current loop item, or a field of an earlier step's **declared output** (`Contracts\DescribesOutput`). Its type must fit the argument it fills.
 - Loops have a `max` (1–20), aren't nested, and the graph has at most 15 nodes.
+- An **external** tool (one that affects others) may not take run-time results in its arguments, only parameters and dates. The approval of a run can show those, but not values that only exist at run time, and an email subject can come from anyone.
 - **Warning:** a fixed value in an `…_id` argument. It was probably copied from an earlier result instead of referenced.
 
 ## Running and dry-running
@@ -83,7 +84,7 @@ The result is a `RunResult`: `done`, `stopped` or `failed`. A failure names the 
 After a successful turn with two or more tool calls, Skynet offers to save it (`WorkflowRecorder`). The offer keeps each call's result. `RecordedTurn` turns the calls into a graph that generalises:
 
 1. Values the user names become parameters (`{{param.ciudad}}`).
-2. A value an earlier step returned becomes a reference to it. The message id `leer_correo` used becomes `{{paso1.messages.0.id}}`, so the next run reads the new first email instead of the old one. This applies to strings of 6+ characters, or to any value in an `…_id` argument.
+2. A value an earlier step returned becomes a reference to it. The message id `leer_correo` used becomes `{{paso1.messages.0.id}}`, so the next run reads the new first email instead of the old one. This applies to strings of 6+ characters, or to any value in an `…_id` argument. Into a step with an effect, only ids are bound: free text the user saw stays fixed, never run-time data.
 3. A date within 31 days of the turn becomes relative. A saved "mañana" stays tomorrow, in the same format.
 
 The graph is validated before saving. `workflows.steps` keeps the flat list of calls for the "already saved" signature.

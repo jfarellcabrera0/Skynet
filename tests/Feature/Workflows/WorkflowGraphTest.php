@@ -67,6 +67,7 @@ it('reports what is wrong, without running anything', function (array $graph, st
     'loop without max' => [graph([['id' => 'b', 'tool' => 'buscar_correos', 'args' => ['query' => 'x']], ['id' => 'cada', 'foreach' => '{{b.messages}}', 'as' => 'm', 'steps' => [['id' => 'l', 'tool' => 'leer_correo', 'args' => ['message_id' => '{{m.id}}']]]]]), 'needs "max" between 1 and 20'],
     'loop over a non-list' => [graph([['id' => 'b', 'tool' => 'buscar_web', 'args' => ['consulta' => 'x']], ['id' => 'cada', 'foreach' => '{{b.title}}', 'as' => 'm', 'max' => 3, 'steps' => [['id' => 'l', 'tool' => 'buscar_web', 'args' => ['consulta' => '{{m}}']]]]]), 'is not a list'],
     'nested loop' => [graph([['id' => 'b', 'tool' => 'buscar_correos', 'args' => ['query' => 'x']], ['id' => 'c1', 'foreach' => '{{b.messages}}', 'as' => 'm', 'max' => 2, 'steps' => [['id' => 'c2', 'foreach' => '{{b.messages}}', 'as' => 'n', 'max' => 2, 'steps' => [['id' => 'l', 'tool' => 'leer_correo', 'args' => ['message_id' => '{{n.id}}']]]]]]]), 'nested at most 1 deep'],
+    'run-time data into an external call' => [graph([['id' => 'b', 'tool' => 'buscar_correos', 'args' => ['query' => 'x']], ['id' => 'c', 'tool' => 'crear_evento', 'args' => ['titulo' => '{{b.messages.0.subject}}', 'inicio' => '{{date:today+1 21:00}}']]]), "affects others, so `titulo` can't use run-time results"],
     'bad condition' => [graph([['id' => 'a', 'tool' => 'buscar_web', 'args' => ['consulta' => 'x'], 'when' => ['maybe' => true]]]), 'unknown operator'],
     'two kinds' => [graph([['id' => 'a', 'tool' => 'buscar_web', 'stop' => 'x']]), 'exactly one of'],
     'no steps' => [graph([]), 'non-empty "steps"'],
@@ -152,12 +153,12 @@ it('fails at the step whose reference has no value, saying why', function () {
 it('dry-runs: reads run for real, writes are only described', function () {
     $run = GraphRunner::dry(app(ToolRegistry::class))->run(graph([
         ['id' => 'buscar', 'tool' => 'buscar_correos', 'args' => ['query' => 'x']],
-        ['id' => 'apuntar', 'tool' => 'crear_evento', 'args' => ['titulo' => '{{buscar.messages.0.subject}}', 'inicio' => '{{date:today+1 21:00}}']],
-    ]));
+        ['id' => 'apuntar', 'tool' => 'crear_evento', 'args' => ['titulo' => 'Revisar {{param.tienda}}', 'inicio' => '{{date:today+1 21:00}}']],
+    ]), ['tienda' => 'Amazon']);
 
     expect($run->status)->toBe(RunResult::DONE)
         ->and(array_column($run->steps, 'mode'))->toBe(['ran', 'simulated'])
-        ->and($run->steps[1]['description'])->toContain('Tu pedido ha salido')
+        ->and($run->steps[1]['description'])->toContain('Revisar Amazon')
         ->and($this->writer->created)->toBe([]);
 });
 
@@ -200,6 +201,20 @@ it('turns a recorded turn into a graph that references results and relative date
             'hasta' => '{{date:today+1 23:59:59|Y-m-d\TH:i:sP}}',
         ])
         ->and(app(GraphValidator::class)->validate($recorded['graph'], ['tienda']))->toBe(['problems' => [], 'warnings' => []]);
+});
+
+it('binds free text from a result only into read-only steps', function () {
+    $steps = [
+        ['tool' => 'buscar_correos', 'arguments' => ['query' => 'x'], 'result' => ['messages' => [['id' => 'm1', 'subject' => 'Cena con Ana']]]],
+        ['tool' => 'crear_evento', 'arguments' => ['titulo' => 'Cena con Ana', 'inicio' => '2027-06-01T21:00']],
+        ['tool' => 'buscar_web', 'arguments' => ['consulta' => 'Cena con Ana']],
+    ];
+    $readOnly = fn (string $tool): bool => $tool !== 'crear_evento';
+
+    $graph = RecordedTurn::toGraph($steps, [], CarbonImmutable::now(), $readOnly)['graph'];
+
+    expect($graph['steps'][1]['args']['titulo'])->toBe('Cena con Ana')
+        ->and($graph['steps'][2]['args']['consulta'])->toBe('{{paso1.messages.0.subject}}');
 });
 
 it('reports a parameter whose value no argument contains', function () {

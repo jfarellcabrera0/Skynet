@@ -109,6 +109,22 @@ final class WorkflowGraph
     }
 
     /**
+     * References in a value that only get a value at run time (earlier
+     * results, loop items), as opposed to parameters and dates, which are
+     * known when the run is approved.
+     *
+     * @return list<string>
+     */
+    public static function runtimeReferences(mixed $value): array
+    {
+        return array_values(array_filter(References::collect($value), function (string $reference): bool {
+            $root = References::parse($reference)[0];
+
+            return $root !== References::PARAM && $root !== References::DATE;
+        }));
+    }
+
+    /**
      * Converts the legacy flat steps (`{{param}}` placeholders) into a graph.
      *
      * @param  list<array{tool: string, arguments: array<string, mixed>}>  $steps

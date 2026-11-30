@@ -2,6 +2,8 @@
 
 namespace App\Workflows;
 
+use App\Approvals\ApprovalGate;
+use App\Approvals\Effect;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowOffer;
@@ -112,7 +114,12 @@ class WorkflowRecorder
             }
         }
 
-        $recorded = RecordedTurn::toGraph($offer->steps, $values, $offer->created_at ?? CarbonImmutable::now());
+        $recorded = RecordedTurn::toGraph(
+            $offer->steps,
+            $values,
+            $offer->created_at ?? CarbonImmutable::now(),
+            fn (string $tool): bool => $registry->has($tool) && ApprovalGate::effectOf($registry->get($tool)) === Effect::Read,
+        );
 
         if ($recorded['missing'] !== []) {
             $param = $recorded['missing'][0];
