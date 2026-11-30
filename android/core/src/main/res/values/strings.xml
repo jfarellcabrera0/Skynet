@@ -42,4 +42,7 @@
     <string name="chat_error_stt">La transcripción del PC no responde.</string>
     <string name="chat_error_no_speech">No se ha entendido nada en el audio.</string>
     <string name="chat_error_steps">Skynet ha dado demasiadas vueltas con las herramientas. Prueba a reformular.</string>
+    <string name="link_open_title">¿Abrir este enlace?</string>
+    <string name="link_blocked_title">Enlace bloqueado: solo se abren enlaces web (http/https)</string>
+    <string name="link_open">Abrir</string>
 </resources>
