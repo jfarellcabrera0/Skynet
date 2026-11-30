@@ -57,7 +57,6 @@ class HttpOpencodeStatusReader implements OpencodeStatusReader
      * Defensive mapping against the real OpenCode schema. List root may be
      * sessions|items|data; a single-session payload arrives as one object.
      *
-     * @param  mixed  $payload
      * @return list<array{id: string, title: string, status: string, last_activity: mixed, summary: string}>
      */
     private function map(mixed $payload, bool $single): array

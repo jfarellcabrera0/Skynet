@@ -1,0 +1,91 @@
+# Workflows
+
+A workflow is a saved recipe that Skynet can run again without replanning. It is stored as a **graph** of steps. Steps can feed each other's results, use dates computed at run time, branch on conditions, and loop.
+
+The code is in `app/Workflows/` (graph code in `app/Workflows/Graph/`) and the limits are in `config/workflows.php`.
+
+## The graph format
+
+```json
+{
+  "version": 2,
+  "steps": [
+    {"id": "buscar", "tool": "buscar_correos", "args": {"query": "from:{{param.tienda}} newer_than:7d"}},
+    {"id": "nada", "stop": "No hay emails nuevos.", "when": {"empty": "{{buscar.messages}}"}},
+    {"id": "cada", "foreach": "{{buscar.messages}}", "as": "m", "max": 5, "steps": [
+      {"id": "seguir", "tool": "extraer_tracking_amazon", "args": {"message_id": "{{m.id}}"}}
+    ]},
+    {"id": "agenda", "tool": "listar_eventos_calendario",
+     "args": {"desde": "{{date:today+1}}", "hasta": "{{date:today+1 23:59}}"}}
+  ]
+}
+```
+
+| Step | Shape | Does |
+|---|---|---|
+| tool | `{"id", "tool", "args"}` | Calls a tool. Its result is available as `{{id.…}}` |
+| foreach | `{"id", "foreach": "{{list}}", "as": "m", "max": N, "steps": [...]}` | Runs `steps` for each item (at most `max`). The result is `{"items": [{stepId: result}, ...]}` |
+| repeat | `{"id", "repeat": {"max": N, "until": condition}, "steps": [...]}` | Runs `steps` until the condition holds (checked after each pass, at most `max` passes). The result is `{"iterations", "last"}` |
+| stop | `{"id", "stop": "mensaje"}` | Ends the run on purpose and reports the message |
+
+Any step can carry `"when": condition`, so it only runs if the condition holds. A skipped step has no result, so a later reference to it fails the run.
+
+### References
+
+| Reference | Value |
+|---|---|
+| `{{param.tienda}}` | A workflow parameter |
+| `{{buscar.messages.0.id}}` | A field of an earlier step's result: a dotted path where numbers index lists |
+| `{{m.id}}` | The current item inside a `foreach` that names it `m` |
+| `{{date:today+1}}` | A date computed when the workflow runs |
+
+A string that is exactly one reference keeps the value's type, so a list stays a list. A reference inside longer text is inserted as text.
+
+**Date expressions:** `<base>[ HH:MM[:SS]][|<PHP format>]`, evaluated in `app.assistant_timezone`.
+- **Bases:** `today`, `today±N` (days), `now`, `now±N(m|h|d)`, or a weekday (`lunes`…`domingo`, `monday`…`sunday`), meaning the next one, today included.
+- **Default format:** `Y-m-d`, or `Y-m-d\TH:i` when a time is given or the base is `now`.
+
+### Conditions
+
+Conditions are deterministic checks over run data. No model decides an edge at run time.
+
+| Condition | Holds when |
+|---|---|
+| `{"empty": "{{x}}"}` / `{"not_empty": …}` | The value is null, `""` or `[]`. A missing field counts as empty |
+| `{"eq": ["{{x}}", v]}` / `ne` | Equal (case-insensitive for text, numeric for numbers) |
+| `{"gt": ["{{x}}", n]}` / `lt` | Numeric comparison |
+| `{"contains": ["{{x}}", "texto"]}` | Case-insensitive substring |
+| `{"all": [...]}`, `{"any": [...]}`, `{"not": {...}}` | Combinations |
+
+## Checking a graph without running it
+
+`GraphValidator` reports **problems**, which make a graph unusable, and **warnings**:
+
+- Every node has one kind and a unique id.
+- Every tool exists and may be used in a workflow (`confirmar_accion`, `guardar_flujo` and other `flujo_*` tools may not), and its arguments fit its schema.
+- Every reference points to a declared parameter, a valid date expression, the current loop item, or a field of an earlier step's **declared output** (`Contracts\DescribesOutput`). Its type must fit the argument it fills.
+- Loops have a `max` (1–20), aren't nested, and the graph has at most 15 nodes.
+- **Warning:** a fixed value in an `…_id` argument. It was probably copied from an earlier result instead of referenced.
+
+## Running and dry-running
+
+`GraphRunner` resolves references, evaluates conditions, walks loops and passes each call to a step executor:
+
+- **Live** (default): calls the tool.
+- **Dry** (`GraphRunner::dry()`): read-only tools run for real. Effect tools only validate their arguments and describe the call (`ToolDryRun`), unless they implement `DryRunnable`. Steps that depend on an effect step's result can't be checked in a dry run.
+
+The result is a `RunResult`: `done`, `stopped` or `failed`. A failure names the step, the error and the reason.
+
+`GraphDescriber` turns a graph into plain Spanish, one line per step, from each tool's `describe()`. This is what approval questions and plan summaries show.
+
+## Saving a turn as a workflow
+
+After a successful turn with two or more tool calls, Skynet offers to save it (`WorkflowRecorder`). The offer keeps each call's result. `RecordedTurn` turns the calls into a graph that generalises:
+
+1. Values the user names become parameters (`{{param.ciudad}}`).
+2. A value an earlier step returned becomes a reference to it. The message id `leer_correo` used becomes `{{paso1.messages.0.id}}`, so the next run reads the new first email instead of the old one. This applies to strings of 6+ characters, or to any value in an `…_id` argument.
+3. A date within 31 days of the turn becomes relative. A saved "mañana" stays tomorrow, in the same format.
+
+The graph is validated before saving. `workflows.steps` keeps the flat list of calls for the "already saved" signature.
+
+Workflows saved before graphs existed have no `graph` column value. They are read as a linear graph (`Workflow::graph()`), with their old `{{name}}` placeholders becoming `{{param.name}}`. They still replay literal ids, and the validator warns about those.
