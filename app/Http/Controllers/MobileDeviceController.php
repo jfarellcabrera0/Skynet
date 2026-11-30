@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\Device;
 use App\Services\Devices\DevicePairingService;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /**
  * Pairing and identity for the Android apps (/mobile).
@@ -45,6 +47,16 @@ class MobileDeviceController extends Controller
                 'timezone' => (string) config('app.assistant_timezone'),
             ],
         ]);
+    }
+
+    /** Unpair from the phone: the token revokes itself and stops working at once. */
+    public function revoke(Request $request): Response
+    {
+        /** @var Device $device */
+        $device = $request->attributes->get('device');
+        $device->update(['revoked_at' => CarbonImmutable::now()]);
+
+        return response()->noContent();
     }
 
     /**

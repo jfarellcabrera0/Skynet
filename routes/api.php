@@ -64,6 +64,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
     Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_CHAT)->group(function () {
         Route::get('/me', [MobileDeviceController::class, 'me'])->name('me');
+        Route::delete('/me', [MobileDeviceController::class, 'revoke'])->name('revoke');
         Route::post('/chat', [ChatController::class, 'store'])->name('chat.store');
         Route::get('/chat/history', [ChatController::class, 'history'])->name('chat.history');
         Route::post('/tts', [ChatController::class, 'speak'])->name('tts.speak');

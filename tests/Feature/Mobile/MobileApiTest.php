@@ -77,6 +77,7 @@ it('requires a device token on the mobile routes', function (string $method, str
     $this->json($method, $uri, [], ['Authorization' => 'Bearer wrong'])->assertUnauthorized();
 })->with([
     ['GET', '/mobile/me'],
+    ['DELETE', '/mobile/me'],
     ['POST', '/mobile/chat'],
     ['GET', '/mobile/chat/history'],
     ['POST', '/mobile/tts'],
@@ -141,6 +142,16 @@ it('stops accepting a revoked token', function () {
 
     $this->getJson('/mobile/me', ['Authorization' => "Bearer {$token}"])->assertUnauthorized();
     expect(Device::query()->count())->toBe(1);
+});
+
+it('lets a phone revoke its own token when it unpairs', function () {
+    $token = pairDevice();
+    $other = pairDevice();
+
+    $this->deleteJson('/mobile/me', [], ['Authorization' => "Bearer {$token}"])->assertNoContent();
+
+    $this->getJson('/mobile/me', ['Authorization' => "Bearer {$token}"])->assertUnauthorized();
+    $this->getJson('/mobile/me', ['Authorization' => "Bearer {$other}"])->assertOk();
 });
 
 it('never deletes devices', function () {
