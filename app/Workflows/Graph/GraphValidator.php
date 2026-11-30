@@ -180,9 +180,10 @@ final class GraphValidator
 
             // The approval of a run shows parameters and dates, not values
             // that only exist at run time (an email subject could come from
-            // anyone), so an external call may not depend on them.
+            // anyone), so such a call is approved on its own when reached
+            // (StepPolicy), with the real values.
             if ($external && WorkflowGraph::runtimeReferences($value) !== []) {
-                $this->problems[] = "{$where}: [{$name}] affects others, so `{$key}` can't use run-time results; only parameters and dates.";
+                $this->warnings[] = "{$where}: [{$name}] affects others and `{$key}` uses run-time results; the user will approve this call on its own, with the real values, when the run reaches it.";
             }
 
             if (preg_match('/(^|_)id$/', (string) $key) === 1 && $value !== '' && $value !== null && References::collect($value) === []) {

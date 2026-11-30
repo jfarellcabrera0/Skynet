@@ -81,7 +81,9 @@ final class WorkflowGraph
 
     /**
      * The strongest effect of any step, so the approval gate can ask once
-     * for a whole run.
+     * for a whole run. An external step that uses run-time results counts
+     * as internal here: it is approved on its own when reached, with its
+     * real values (StepPolicy), so the run isn't asked about twice.
      *
      * @param  array<string, mixed>  $graph
      */
@@ -95,6 +97,10 @@ final class WorkflowGraph
             }
 
             $stepEffect = ApprovalGate::effectOf($registry->get((string) $node['tool']));
+
+            if ($stepEffect === Effect::External && self::runtimeReferences($node['args'] ?? []) !== []) {
+                $stepEffect = Effect::Internal;
+            }
 
             if ($stepEffect === Effect::External) {
                 return Effect::External;

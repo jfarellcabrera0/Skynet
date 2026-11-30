@@ -5,7 +5,8 @@ namespace App\Workflows\Graph;
 /**
  * The outcome of running (or dry-running) a workflow graph.
  *
- * status: done | stopped (a stop step ended it on purpose) | failed.
+ * status: done | stopped (a stop step ended it on purpose) | waiting_approval
+ * (an external step that uses run-time data asked the user) | failed.
  * steps: one entry per executed or skipped tool call, in order, with its
  * path ("cada[2].leer" inside a loop), arguments, result and mode.
  */
@@ -16,6 +17,8 @@ final class RunResult
     public const STOPPED = 'stopped';
 
     public const FAILED = 'failed';
+
+    public const WAITING = 'waiting_approval';
 
     /**
      * @param  list<array{path: string, id: string, tool: string, arguments: array<string, mixed>, result: array<string, mixed>, mode: string, description: string}>  $steps
@@ -46,6 +49,7 @@ final class RunResult
             'estado' => match ($this->status) {
                 self::DONE => 'hecho',
                 self::STOPPED => 'detenido',
+                self::WAITING => 'esperando_aprobacion',
                 default => 'fallido',
             },
             'mensaje' => $this->message,

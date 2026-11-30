@@ -17,4 +17,14 @@ return [
     // saved as a relative date expression ("mañana" stays tomorrow).
     'relative_date_window_days' => 31,
 
+    // Execution policy (App\Workflows\StepPolicy). Read-only steps retry
+    // these errors (plus dropped connections) up to read_attempts times;
+    // steps with effects never retry.
+    'read_attempts' => 3,
+    'retry_backoff_ms' => [200, 800],
+    'transient_errors' => ['connection_failed', 'google_api_error', 'opencode_unavailable', 'timeout'],
+
+    // Failed runs in a row before a workflow is hidden as needing repair.
+    'failures_before_repair' => 2,
+
 ];

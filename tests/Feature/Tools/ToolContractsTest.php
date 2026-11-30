@@ -129,9 +129,8 @@ it('reports invalid arguments in a dry run without running anything', function (
 });
 
 it('surfaces an effect tool own validation in a dry run', function () {
-    config(['approvals.calendar_writable_ids' => ['primary']]);
-
     $run = ToolDryRun::run(app(ToolRegistry::class)->get('crear_evento'), ['titulo' => 'Prueba', 'inicio' => 'mañana']);
 
-    expect($run['result'])->toHaveKey('error');
+    expect($run['result']['error'])->toBe('execution_failed')
+        ->and($run['result']['message'])->not->toContain('Array to string');
 });

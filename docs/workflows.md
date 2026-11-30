@@ -65,7 +65,7 @@ Conditions are deterministic checks over run data. No model decides an edge at r
 - Every tool exists and may be used in a workflow (`confirmar_accion`, `guardar_flujo` and other `flujo_*` tools may not), and its arguments fit its schema.
 - Every reference points to a declared parameter, a valid date expression, the current loop item, or a field of an earlier step's **declared output** (`Contracts\DescribesOutput`). Its type must fit the argument it fills.
 - Loops have a `max` (1–20), aren't nested, and the graph has at most 15 nodes.
-- An **external** tool (one that affects others) may not take run-time results in its arguments, only parameters and dates. The approval of a run can show those, but not values that only exist at run time, and an email subject can come from anyone.
+- **Warning:** an external tool (one that affects others) whose arguments use run-time results. That call is approved on its own, with its real values, when the run reaches it (see "Execution policy").
 - **Warning:** a fixed value in an `…_id` argument. It was probably copied from an earlier result instead of referenced.
 
 ## Running and dry-running
@@ -78,6 +78,24 @@ Conditions are deterministic checks over run data. No model decides an edge at r
 The result is a `RunResult`: `done`, `stopped` or `failed`. A failure names the step, the error and the reason.
 
 `GraphDescriber` turns a graph into plain Spanish, one line per step, from each tool's `describe()`. This is what approval questions and plan summaries show.
+
+## Execution policy
+
+Live runs go through `WorkflowEngine`. It records every run, live or dry, as a `WorkflowRun` with its step log (never deleted), and passes each call to `StepPolicy`:
+
+| Situation | What happens |
+|---|---|
+| Arguments don't fit the tool's schema | The tool isn't called; the step fails with `invalid_arguments` (repair can fix this) |
+| A read-only step fails with a temporary error (`workflows.transient_errors`, or a dropped connection) | It is retried with backoff, up to `workflows.read_attempts` times |
+| A step with an effect fails | It is never retried |
+| A failed run is resumed | Effect steps that completed in it are **reused**, not repeated (idempotency per run and step path). Read steps run again for fresh data |
+| An external step whose arguments use run-time results (an email subject, a found id) | It goes through the approval gate with its **resolved** arguments. The user approves the real call, and the run stops there (`waiting_approval`). The steps after it don't run in that run |
+| Any other external step | The run's own approval covers it, and it is written to the action audit (`workflow_run:<id>`) |
+| An empty result | Not an error. Use a condition (`when`, `stop`) for it |
+
+A workflow counts as external as a whole (one approval before the run) only when one of its external steps uses no run-time data, so nothing is asked twice.
+
+**Health:** a successful run resets `workflows.consecutive_failures`. After `workflows.failures_before_repair` failures in a row (default 2), the workflow becomes `needs_repair` and is hidden from the brain until it is repaired.
 
 ## Saving a turn as a workflow
 

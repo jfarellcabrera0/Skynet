@@ -22,14 +22,18 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $signature
  * @property string $status
  * @property int $runs
+ * @property int $consecutive_failures
  * @property CarbonImmutable|null $last_run_at
  */
-#[Fillable(['user_id', 'workflow_offer_id', 'name', 'description', 'parameters', 'steps', 'graph', 'version', 'signature', 'status', 'runs', 'last_run_at'])]
+#[Fillable(['user_id', 'workflow_offer_id', 'name', 'description', 'parameters', 'steps', 'graph', 'version', 'signature', 'status', 'runs', 'consecutive_failures', 'last_run_at'])]
 class Workflow extends Model
 {
     public const ACTIVE = 'active';
 
     public const BROKEN = 'broken';
+
+    /** Failed workflows.failures_before_repair runs in a row; hidden until repaired. */
+    public const NEEDS_REPAIR = 'needs_repair';
 
     protected static function booted(): void
     {

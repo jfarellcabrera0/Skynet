@@ -12,10 +12,12 @@ use Carbon\CarbonImmutable;
  * parameters and earlier results, evaluates conditions, walks loops, and
  * hands each tool call to a step executor.
  *
- * The executor decides how a call runs: live (StepExecutor::live, the
- * default), dry (ToolDryRun) or under the execution policy (phase 3:
- * retries, idempotency). It returns ['result' => ..., 'mode' => ...].
- * Any result with an `error` key fails the run at that step.
+ * The executor decides how a call runs: live (self::live, the default),
+ * dry (ToolDryRun) or under the execution policy (App\Workflows\StepPolicy:
+ * retries, idempotency, per-step approval). It gets the resolved and the
+ * raw arguments, and returns ['result' => ..., 'mode' => ...].
+ * A result with an `error` key fails the run at that step; one with status
+ * pending_approval pauses it there (RunResult::WAITING).
  */
 final class GraphRunner
 {
@@ -26,11 +28,11 @@ final class GraphRunner
 
     private ?CarbonImmutable $now = null;
 
-    /** @var callable(Tool, array<string, mixed>, string): array{result: array<string, mixed>, mode: string} */
+    /** @var callable(Tool, array<string, mixed>, string, array<string, mixed>): array{result: array<string, mixed>, mode: string} */
     private $executor;
 
     /**
-     * @param  (callable(Tool, array<string, mixed>, string): array{result: array<string, mixed>, mode: string})|null  $executor
+     * @param  (callable(Tool, array<string, mixed>, string, array<string, mixed>): array{result: array<string, mixed>, mode: string})|null  $executor
      */
     public function __construct(private readonly ToolRegistry $registry, ?callable $executor = null)
     {
@@ -51,8 +53,8 @@ final class GraphRunner
             $scope = $this->nodes((array) ($graph['steps'] ?? []), [References::PARAM => $parameters], '');
         } catch (StepFailed $failed) {
             return new RunResult(RunResult::FAILED, $this->steps, $failed->getMessage(), $failed->failure);
-        } catch (StopRun) {
-            return new RunResult(RunResult::STOPPED, $this->steps, $this->stopMessage);
+        } catch (StopRun $stop) {
+            return new RunResult($stop->waiting ? RunResult::WAITING : RunResult::STOPPED, $this->steps, $this->stopMessage);
         }
 
         unset($scope[References::PARAM]);
@@ -128,14 +130,16 @@ final class GraphRunner
 
         $tool = $this->registry->get($name);
 
+        $raw = is_array($node['args'] ?? null) ? $node['args'] : [];
+
         try {
-            $args = RefResolver::fill(is_array($node['args'] ?? null) ? $node['args'] : [], $scope, $this->now);
+            $args = RefResolver::fill($raw, $scope, $this->now);
         } catch (UnresolvedReference $e) {
             throw new StepFailed($path, $name, 'reference_failed', $e->getMessage());
         }
 
         /** @var array<string, mixed> $args */
-        $outcome = ($this->executor)($tool, $args, $path);
+        $outcome = ($this->executor)($tool, $args, $path, $raw);
         $result = $outcome['result'];
 
         $this->steps[] = [
@@ -150,6 +154,12 @@ final class GraphRunner
 
         if (isset($result['error'])) {
             throw new StepFailed($path, $name, is_string($result['error']) ? $result['error'] : 'error', mb_substr((string) json_encode($result, JSON_UNESCAPED_UNICODE), 0, 300));
+        }
+
+        if (($result['status'] ?? null) === 'pending_approval') {
+            $this->stopMessage = 'Esperando la aprobación del usuario para: '.($result['resumen'] ?? $name).'. Los pasos siguientes no se han hecho.';
+
+            throw new StopRun(waiting: true);
         }
 
         return $result;
