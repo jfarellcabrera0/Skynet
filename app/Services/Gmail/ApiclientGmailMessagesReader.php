@@ -243,7 +243,7 @@ class ApiclientGmailMessagesReader implements GmailMessagesReader
      */
     private function assertGmailReadonly(): void
     {
-        $token = GoogleToken::query()->first();
+        $token = GoogleToken::primary();
         $scopes = $token !== null ? $token->scopes : [];
 
         if (! in_array(self::SCOPE, $scopes, true)) {

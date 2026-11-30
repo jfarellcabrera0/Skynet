@@ -23,11 +23,14 @@ class GoogleClientFactory
     public function __construct(private readonly GoogleOAuthClient $oauth) {}
 
     /**
+     * A client for $account, or for the primary account (Gmail, crear_evento)
+     * when none is given.
+     *
      * @throws GoogleTokenRefreshException when no connection exists or the refresh grant is rejected
      */
-    public function resolve(): Client
+    public function resolve(?GoogleToken $account = null): Client
     {
-        $token = GoogleToken::query()->first();
+        $token = $account ?? GoogleToken::primary();
 
         if ($token === null) {
             throw new GoogleTokenRefreshException(

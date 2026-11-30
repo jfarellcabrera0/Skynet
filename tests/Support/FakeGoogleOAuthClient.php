@@ -21,7 +21,13 @@ class FakeGoogleOAuthClient implements GoogleOAuthClient
     /** @var list<string> */
     public array $refreshTokens = [];
 
-    /** @var Closure(string): array{access_token: string, refresh_token?: string, expires_in: int, scope?: string}|null */
+    /** @var list<string|null> redirect URIs passed to exchangeCode */
+    public array $exchangeRedirects = [];
+
+    /** @var list<string|null> redirect URIs passed to authorizationUrl */
+    public array $authorizationRedirects = [];
+
+    /** @var Closure(string): array{access_token: string, refresh_token?: string, expires_in: int, scope?: string, id_token?: string}|null */
     public ?Closure $exchangeHandler = null;
 
     /** @var Closure(string): array{access_token: string, expires_in: int} */
@@ -32,14 +38,17 @@ class FakeGoogleOAuthClient implements GoogleOAuthClient
         $this->refreshHandler = fn (): array => ['access_token' => 'refreshed-access-token', 'expires_in' => 3600];
     }
 
-    public function authorizationUrl(string $state): string
+    public function authorizationUrl(string $state, ?string $redirectUri = null): string
     {
+        $this->authorizationRedirects[] = $redirectUri;
+
         return 'https://accounts.google.test/o/oauth2/auth?state='.$state;
     }
 
-    public function exchangeCode(string $code): array
+    public function exchangeCode(string $code, ?string $redirectUri = null): array
     {
         $this->exchangeCodes[] = $code;
+        $this->exchangeRedirects[] = $redirectUri;
 
         if ($this->exchangeHandler !== null) {
             return ($this->exchangeHandler)($code);
