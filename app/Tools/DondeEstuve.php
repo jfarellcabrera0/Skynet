@@ -9,6 +9,7 @@ use App\Models\Trip;
 use App\Models\User;
 use App\Models\Visit;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -18,11 +19,17 @@ use InvalidArgumentException;
  * trips between two local dates, plus where the phone is now when the range
  * includes today.
  */
-class DondeEstuve implements HasExampleArguments, Tool
+class DondeEstuve implements HasExampleArguments, Routable, Tool
 {
     public function name(): string
     {
         return 'donde_estuve';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['lugares.historial', 'lugares.nombrar'];
     }
 
     public function description(): string

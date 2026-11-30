@@ -4,6 +4,10 @@ namespace App\Services;
 
 use App\Approvals\ApprovalGate;
 use App\Models\User;
+use App\Routing\RouteResult;
+use App\Routing\RoutingContext;
+use App\Routing\RoutingTree;
+use App\Routing\ToolRouter;
 use App\Services\Brain\ChatModel;
 use App\Services\Ollama\OllamaConnectionException;
 use App\Tools\ToolArguments;
@@ -54,6 +58,9 @@ class ChatOrchestrator
         .'When they answer yes or no in their next message, call confirmar_accion with that accion_id. '
         .'Never claim an action was done until a tool result confirms it.';
 
+    /** Escape hatch next to a narrowed route (docs/tool-routing.md). */
+    public const ESCALATION_TOOL = 'mas_herramientas';
+
     /** Emitted when the model leaks a tool call into the reply text. */
     private const TOOL_RETRY_SUFFIX = "\n\nIMPORTANT: emit the tool call as a STRUCTURED tool_calls field with its real arguments — never write a tool invocation inside your reply text. If you intended to call a tool, do so now properly.";
 
@@ -64,6 +71,7 @@ class ChatOrchestrator
         private readonly ConversationService $conversations,
         private readonly ApprovalGate $gate,
         private readonly WorkflowRecorder $workflows,
+        private readonly ToolRouter $router,
     ) {}
 
     /**
@@ -101,13 +109,19 @@ class ChatOrchestrator
             ['role' => 'system', 'content' => $this->buildSystemPrompt($userMessage)],
         ];
 
-        if ($conversation !== null) {
-            foreach ($this->conversations->history($conversation) as $message) {
-                $messages[] = ['role' => $message['role'], 'content' => $message['content']];
-            }
+        $history = $conversation !== null ? $this->conversations->history($conversation) : [];
+
+        foreach ($history as $message) {
+            $messages[] = ['role' => $message['role'], 'content' => $message['content']];
         }
 
         $messages[] = ['role' => 'user', 'content' => $userMessage];
+
+        // Laya picks the tools for this turn (docs/tool-routing.md). The lab's
+        // explicit tool toggles take over when given.
+        $route = $enabledTools === null
+            ? $this->router->route($userMessage, $this->routingContext($history, $conversation?->session_id, $user?->id))
+            : RouteResult::untouched('manual');
 
         if ($conversation !== null) {
             $this->conversations->append($conversation, 'user', $userMessage);
@@ -117,7 +131,21 @@ class ChatOrchestrator
         $trace = [];
         $brainCalls = 0;
         $brainMs = 0.0;
-        $definitions = $this->registry->definitions($enabledTools);
+
+        // Only the offered definitions are routed; a call to another
+        // registered tool (the model can still name one it saw earlier) runs
+        // as before, so a narrow route never blocks a turn.
+        $definitions = $this->registry->definitions($enabledTools ?? $route->tools);
+
+        // A narrowed route also gets mas_herramientas: when nothing offered
+        // fits (Laya picked the wrong branch), the brain asks and the next
+        // iteration gets every tool. A bad route costs one step, not the turn.
+        $canEscalate = $enabledTools === null && $route->tools !== null && ! str_starts_with($route->reason, 'fallback');
+        $escalated = false;
+
+        if ($canEscalate) {
+            $definitions[] = self::escalationDefinition();
+        }
 
         for ($iteration = 0; $iteration < $maxIterations; $iteration++) {
             $started = hrtime(true);
@@ -151,7 +179,7 @@ class ChatOrchestrator
                 }
 
                 if ($conversation !== null) {
-                    $this->conversations->append($conversation, 'assistant', $reply, $trace ?: null);
+                    $this->conversations->append($conversation, 'assistant', $reply, $trace ?: null, $route->leaves ?: null);
                 }
 
                 return new ChatTurnResult(
@@ -163,6 +191,7 @@ class ChatOrchestrator
                         'brain_calls' => $brainCalls,
                         'brain_ms' => round($brainMs, 1),
                         'tools_ms' => round(array_sum(array_column($trace, 'duration_ms')), 1),
+                        'route' => [...$route->toArray(), 'escalated' => $escalated],
                     ],
                 );
             }
@@ -183,6 +212,23 @@ class ChatOrchestrator
 
             foreach ($response['tool_calls'] as $call) {
                 ['name' => $name, 'arguments' => $args] = $call;
+
+                // Not a real tool: kept out of the trace so saved workflows
+                // never replay it.
+                if ($name === self::ESCALATION_TOOL && $canEscalate) {
+                    if (! $escalated) {
+                        $escalated = true;
+                        $definitions = $this->registry->definitions(array_values(array_unique([
+                            ...RoutingTree::fromConfig($this->registry)->routableTools(),
+                            ...($route->tools ?? []),
+                        ])));
+                    }
+
+                    $messages[] = $this->toolMessage($name, ['ok' => true, 'instrucciones' => 'Ya tienes todas las herramientas. Usa la que sirva para lo que pide el usuario.']);
+
+                    continue;
+                }
+
                 $messages[] = $this->resolveAndRun($name, $args, $trace, $enabledTools);
             }
         }
@@ -190,6 +236,51 @@ class ChatOrchestrator
         throw new ChatLoopExhaustedException(
             "Model exceeded the tool-call iteration cap of {$maxIterations}.",
         );
+    }
+
+    /**
+     * The escape hatch offered next to a narrowed route.
+     *
+     * @return array{type: string, function: array<string, mixed>}
+     */
+    private static function escalationDefinition(): array
+    {
+        return [
+            'type' => 'function',
+            'function' => [
+                'name' => self::ESCALATION_TOOL,
+                'description' => 'Pide más herramientas. Llámala solo si ninguna de tus herramientas sirve para lo que pide el usuario; después las tendrás todas.',
+                // Empty properties must encode as {} for Ollama's decoder.
+                'parameters' => (object) ['type' => 'object', 'properties' => (object) []],
+            ],
+        ];
+    }
+
+    /**
+     * The previous exchange and its route, for follow-up routing.
+     *
+     * @param  list<array{role: string, content: string, tool_trace: array<int, mixed>|null, route: list<string>|null}>  $history
+     */
+    private function routingContext(array $history, ?string $sessionId, ?int $userId): RoutingContext
+    {
+        $previousUser = null;
+        $previousAssistant = null;
+        $previousLeaves = [];
+
+        for ($i = count($history) - 1; $i >= 0; $i--) {
+            $message = $history[$i];
+
+            if ($previousAssistant === null && $message['role'] === 'assistant') {
+                $previousAssistant = $message['content'];
+                $previousLeaves = $message['route'] ?? [];
+            } elseif ($previousAssistant !== null && $message['role'] === 'user') {
+                $previousUser = $message['content'];
+
+                break;
+            }
+        }
+
+        return new RoutingContext($sessionId, $userId, $previousUser, $previousAssistant, $previousLeaves);
     }
 
     /**

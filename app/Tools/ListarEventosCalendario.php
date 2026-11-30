@@ -5,6 +5,7 @@ namespace App\Tools;
 use App\Services\Google\CalendarEventsReader;
 use App\Services\Google\GoogleTokenRefreshException;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -14,7 +15,7 @@ use InvalidArgumentException;
  * through the CalendarEventsReader seam. A failed token refresh becomes a
  * structured google_not_connected error so the model can ask for a reconnect.
  */
-class ListarEventosCalendario implements HasExampleArguments, Tool
+class ListarEventosCalendario implements HasExampleArguments, Routable, Tool
 {
     private const MAX_EVENTS = 10;
 
@@ -23,6 +24,12 @@ class ListarEventosCalendario implements HasExampleArguments, Tool
     public function name(): string
     {
         return 'listar_eventos_calendario';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['agenda.consultar', 'agenda.crear'];
     }
 
     public function description(): string

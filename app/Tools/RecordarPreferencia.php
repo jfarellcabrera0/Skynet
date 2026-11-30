@@ -6,6 +6,7 @@ use App\Approvals\Effect;
 use App\Services\MemoryService;
 use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -16,13 +17,19 @@ use InvalidArgumentException;
  * memory-recording intent ("recordá que...", "remember that...") so the model
  * does not over-trigger it on ordinary conversation.
  */
-class RecordarPreferencia implements DeclaresEffect, HasExampleArguments, Tool
+class RecordarPreferencia implements DeclaresEffect, HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly MemoryService $memory) {}
 
     public function name(): string
     {
         return 'recordar_preferencia';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['memoria'];
     }
 
     public function description(): string

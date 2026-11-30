@@ -14,8 +14,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $role
  * @property string $content
  * @property array<int, mixed>|null $tool_trace
+ * @property list<string>|null $route routing-tree leaves of an assistant turn
  */
-#[Fillable(['conversation_id', 'role', 'content', 'tool_trace'])]
+#[Fillable(['conversation_id', 'role', 'content', 'tool_trace', 'route'])]
 class Message extends Model
 {
     /**
@@ -27,6 +28,7 @@ class Message extends Model
     {
         return [
             'tool_trace' => 'array',
+            'route' => 'array',
         ];
     }
 

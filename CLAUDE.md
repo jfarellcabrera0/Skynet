@@ -38,6 +38,9 @@ npx vitest run resources/js/lib/voice/__tests__/useVoiceChat.spec.ts
 - **`tests/Eval` runs against live Ollama and is skipped unless `OLLAMA_EVAL=1`** and the model is pulled. The gate requires 8 of 10 cases to pass. Each case is a file in `tests/Eval/Cases/` that returns an `EvalCase` (prompt, expected tool, argument-semantics closure). The eval harness owns the retry ladder (rung 2 = one stricter retry).
 - **`tests/Live` calls real Google APIs and is skipped unless `GOOGLE_OAUTH_LIVE=1`.**
 - `php artisan ollama:gate` checks that the local Ollama supports native tool calling.
+- **`tests/Eval/Routing` runs against live Laya and is skipped unless `LAYA_EVAL=1`** (set `DECISION_URL`). `php artisan routing:try --raw "…"` routes one message and prints Laya's probabilities.
+- Tests leave routing off (`TOOL_ROUTING=false` in `phpunit.xml`). Routing tests turn it on and bind `Tests\Support\FakeDecisionEngine`.
+- Running tests inside the `skynet-app` container needs `docker exec -e DB_CONNECTION=sqlite skynet-app php artisan test`: the container's `DB_CONNECTION=mysql` overrides `phpunit.xml`.
 
 ## Architecture
 
@@ -47,16 +50,17 @@ npx vitest run resources/js/lib/voice/__tests__/useVoiceChat.spec.ts
 
 1. It resolves the single owner (`User::query()->first()`; the app is single-tenant everywhere) and loads the persisted thread for `session_id` through `ConversationService`. Without a `session_id`, it uses the `'default'` session.
 2. It builds the system prompt fresh on every request. The prompt holds the current datetime in `app.assistant_timezone` and preferences recalled from `MemoryService` (embeddings). It also carries the Obsidian follow-up flow: after an answer, ask "¿Quieres saber algo más?", then offer `guardar_nota`.
-3. It loops up to `ollama.max_tool_iterations` times. Each pass calls `OllamaClient::chat()` with `ToolRegistry::definitions()`, validates the arguments against the tool's JSON schema (required fields and top-level types), runs the tool, and appends a `role: tool` message.
+3. `ToolRouter` asks Laya (1–2 calls, about 250–350 ms) which branch of the routing tree the message needs, and only those tools go to the brain, plus the `mas_herramientas` escape hatch that unlocks every tool. If Laya is unsure or down, every tool is sent. See `docs/tool-routing.md`.
+4. It loops up to `ollama.max_tool_iterations` times. Each pass calls `OllamaClient::chat()` with the routed definitions, validates the arguments against the tool's JSON schema (required fields and top-level types), runs the tool, and appends a `role: tool` message.
    - Unknown tools, invalid arguments and exceptions go back to the model as tool errors so it can recover. They never become HTTP errors.
    - Each tool result is truncated to `ollama.tool_result_char_cap` to protect `num_ctx`, which is kept low (4096) for 12 GB of VRAM.
    - If the model leaks a tool call into the reply text (`_icall_ {...}` or a bare `{"name": ...}`), the orchestrator retries **once** on the first iteration with a strict instruction.
    - If the cap is reached, it throws `ChatLoopExhaustedException` (HTTP 500 `max_iterations`). If Ollama is down, the endpoint returns HTTP 502 `ollama_unreachable`.
-4. It persists the user and assistant messages, the latter with the tool trace. It returns `ChatTurnResult`: the reply, the tool calls, the last 10 history items and the session id. `GET /chat/history` returns the same shape.
+5. It persists the user and assistant messages, the latter with the tool trace and its route leaves (`messages.route`, used to route follow-ups). It returns `ChatTurnResult`: the reply, the tool calls, the last 10 history items and the session id. `GET /chat/history` returns the same shape.
 
 ### Adding a tool
 
-A tool is one class in `app/Tools/` that implements `Contracts\Tool` (`name`, `description`, `schema`, `execute`) and one `register()` line in the `ToolRegistry` singleton in `AppServiceProvider`. The orchestrator stays untouched. Conventions in the existing tools:
+A tool is one class in `app/Tools/` that implements `Contracts\Tool` (`name`, `description`, `schema`, `execute`) and `Contracts\Routable` (`routes()`, its place in the routing tree), plus one `register()` line in the `ToolRegistry` singleton in `AppServiceProvider`. The orchestrator stays untouched. **Routing is required:** follow `docs/tool-routing.md` (pick a domain and leaf, add short keyword criteria to `config/routing.php` for a new leaf, run `php artisan routing:tree`, add cases to `tests/Eval/Routing/cases.php`). `RoutingTreeTest` fails for a tool without a valid route. Conventions in the existing tools:
 - When an external dependency is unavailable, `execute()` returns a structured error (for example `['error' => 'opencode_unavailable']`) instead of throwing, so the conversation keeps going.
 - Cap list sizes and string lengths with config values.
 - If the tool takes arguments, implement `Contracts\HasExampleArguments` so the model lab's Tools tab can pre-fill its form. Keep dates relative to today and make written values clearly test data. Skip it when the input is an id from an earlier result. `ToolLabEndpointTest` checks that every example still fits its schema.

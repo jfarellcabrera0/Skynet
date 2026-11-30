@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Visit;
 use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -18,11 +19,17 @@ use InvalidArgumentException;
  * lugar_id it names where the owner is now, or the last place visited.
  * Internal effect: only Skynet's own memory changes.
  */
-class NombrarLugar implements DeclaresEffect, HasExampleArguments, Tool
+class NombrarLugar implements DeclaresEffect, HasExampleArguments, Routable, Tool
 {
     public function name(): string
     {
         return 'nombrar_lugar';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['lugares.nombrar'];
     }
 
     public function description(): string

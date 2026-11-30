@@ -61,6 +61,7 @@ services:
       BRAIN_URL: http://host.docker.internal:5190/brain
       STT_URL: http://host.docker.internal:5190/stt
       TTS_URL: http://host.docker.internal:5190/tts
+      DECISION_URL: http://host.docker.internal:5190/decision
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       OPENCODE_BASE_URL: http://host.docker.internal:4096
       # Push goes to the ntfy service when its profile is up (PUSH_DRIVER=ntfy).

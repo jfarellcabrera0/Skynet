@@ -3,16 +3,23 @@
 namespace App\Tools\Dummy;
 
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use Illuminate\Support\Str;
 
-class GetWeatherMock implements HasExampleArguments, Tool
+class GetWeatherMock implements HasExampleArguments, Routable, Tool
 {
     private const CONDITIONS = ['sunny', 'cloudy', 'rainy', 'windy'];
 
     public function name(): string
     {
         return 'get_weather_mock';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['dev.tiempo'];
     }
 
     public function description(): string

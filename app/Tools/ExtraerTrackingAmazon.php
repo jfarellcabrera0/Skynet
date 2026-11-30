@@ -7,6 +7,7 @@ use App\Models\TrackedPackage;
 use App\Services\AmazonTrackingExtractor;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -17,7 +18,7 @@ use InvalidArgumentException;
  * by (user_id, source_email_id), so re-running on the same email refreshes the
  * row instead of duplicating it.
  */
-class ExtraerTrackingAmazon implements Tool
+class ExtraerTrackingAmazon implements Routable, Tool
 {
     public function __construct(
         private readonly GmailMessagesReader $reader,
@@ -27,6 +28,12 @@ class ExtraerTrackingAmazon implements Tool
     public function name(): string
     {
         return 'extraer_tracking_amazon';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['correo.pedidos'];
     }
 
     public function description(): string

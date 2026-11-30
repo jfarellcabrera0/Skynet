@@ -41,6 +41,7 @@
         <env name="ASSISTANT_TIMEZONE" value="America/Argentina/Buenos_Aires"/>
         <env name="PUSH_DRIVER" value="null"/>
         <env name="REMINDERS_CLASSIFIER" value="rules"/>
+        <env name="TOOL_ROUTING" value="false"/>
         <!-- Never the real vaults: tests point them at temp dirs themselves. -->
         <env name="NOTES_VAULT_PATH" value="storage/framework/testing/no_main_vault"/>
         <env name="SKYNET_VAULT_PATH" value="storage/framework/testing/no_skynet_vault"/>

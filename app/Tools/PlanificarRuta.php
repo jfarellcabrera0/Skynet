@@ -4,6 +4,7 @@ namespace App\Tools;
 
 use App\Models\User;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use App\Transit\DestinationResolver;
 use App\Transit\TravelEstimator;
@@ -14,7 +15,7 @@ use InvalidArgumentException;
  * "¿Cuánto tardo a la oficina?" / "¿A qué hora salgo para llegar a las 9?".
  * Uses the owner's own trip history first, then the local trip planner.
  */
-class PlanificarRuta implements HasExampleArguments, Tool
+class PlanificarRuta implements HasExampleArguments, Routable, Tool
 {
     public function __construct(
         private readonly DestinationResolver $resolver,
@@ -24,6 +25,12 @@ class PlanificarRuta implements HasExampleArguments, Tool
     public function name(): string
     {
         return 'planificar_ruta';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['lugares.ruta'];
     }
 
     public function description(): string

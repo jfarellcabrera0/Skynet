@@ -7,14 +7,14 @@ namespace App\Services;
  *
  * @param  list<array{name: string, arguments: array<string, mixed>, result: array<string, mixed>, duration_ms?: float}>  $toolCalls
  * @param  list<array{role: string, content: string, tool_trace: array<int, mixed>|null}>  $history
- * @param  array{brain_calls: int, brain_ms: float, tools_ms: float}|null  $metrics  where the turn's time went
+ * @param  array{brain_calls: int, brain_ms: float, tools_ms: float, route?: array<string, mixed>}|null  $metrics  where the turn's time went, and the tool route
  */
 final class ChatTurnResult
 {
     /**
      * @param  list<array{name: string, arguments: array<string, mixed>, result: array<string, mixed>, duration_ms?: float}>  $toolCalls
      * @param  list<array{role: string, content: string, tool_trace: array<int, mixed>|null}>  $history
-     * @param  array{brain_calls: int, brain_ms: float, tools_ms: float}|null  $metrics
+     * @param  array{brain_calls: int, brain_ms: float, tools_ms: float, route?: array<string, mixed>}|null  $metrics
      */
     public function __construct(
         public readonly string $reply,

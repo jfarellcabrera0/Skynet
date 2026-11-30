@@ -4,10 +4,11 @@ namespace App\Tools;
 
 use App\Services\Web\WebKnowledgeReader;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
-class BuscarWeb implements HasExampleArguments, Tool
+class BuscarWeb implements HasExampleArguments, Routable, Tool
 {
     public const MAX_QUERY_LENGTH = 200;
 
@@ -18,6 +19,12 @@ class BuscarWeb implements HasExampleArguments, Tool
     public function name(): string
     {
         return 'buscar_web';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['conocimiento.web'];
     }
 
     public function description(): string
