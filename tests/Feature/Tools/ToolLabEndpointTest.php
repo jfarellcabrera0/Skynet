@@ -142,3 +142,14 @@ it('uses the saved values as the example for a workflow tool', function () {
 
     expect((new WorkflowTool($workflow))->exampleArguments())->toBe(['destino' => 'Oficina']);
 });
+
+it('refuses a non-JSON tool run, so a web page cannot post a form to it', function () {
+    $this->post('/tools/recordar_preferencia', ['arguments' => ['preferencia' => 'prueba']])
+        ->assertStatus(415)
+        ->assertJson(['error' => 'json_required']);
+});
+
+it('refuses requests for an unknown host', function () {
+    $this->postJson('http://evil.example/tools/get_current_time', ['arguments' => (object) []])
+        ->assertForbidden();
+});
