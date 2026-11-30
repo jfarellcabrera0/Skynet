@@ -3,6 +3,5 @@
     <string name="app_name">Skynet</string>
     <string name="tab_chat">Chat</string>
     <string name="tab_settings">Ajustes</string>
-    <string name="chat_coming">El chat con voz llega en la siguiente versión. Ya estás emparejado con tu PC.</string>
     <string name="settings_tools_coming">Cuentas de Google, calendarios, OwnTracks y permisos de herramientas: en una próxima versión.</string>
 </resources>

@@ -4,6 +4,8 @@ namespace App\Services;
 
 use App\Models\Conversation;
 use App\Models\Message;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Str;
 
 /**
  * Stateful conversation thread persistence (D1/D2/D3).
@@ -84,6 +86,39 @@ class ConversationService
                 'tool_trace' => $message->tool_trace,
             ])
             ->all();
+    }
+
+    /**
+     * The owner's threads, most recently active first, each with its first
+     * user message as a title and the last message as a preview.
+     *
+     * @return list<array{session_id: string, title: string, preview: string, message_count: int, updated_at: string|null}>
+     */
+    public function sessions(int $userId, int $limit = 50): array
+    {
+        $conversations = $this->conversation->newQuery()
+            ->where('user_id', $userId)
+            ->whereHas('messages')
+            ->withCount('messages')
+            ->withMax('messages', 'created_at')
+            ->orderByDesc('messages_max_created_at')
+            ->orderByDesc('id')
+            ->take($limit)
+            ->get();
+
+        return array_values($conversations->map(function (Conversation $conversation): array {
+            $first = $conversation->messages()->where('role', 'user')->orderBy('created_at')->orderBy('id')->value('content');
+            $last = $conversation->messages()->orderByDesc('created_at')->orderByDesc('id')->value('content');
+            $updatedAt = $conversation->getAttribute('messages_max_created_at');
+
+            return [
+                'session_id' => $conversation->session_id,
+                'title' => Str::limit(trim((string) $first), 80),
+                'preview' => Str::limit(trim((string) $last), 120),
+                'message_count' => (int) $conversation->getAttribute('messages_count'),
+                'updated_at' => $updatedAt !== null ? CarbonImmutable::parse((string) $updatedAt)->toIso8601String() : null,
+            ];
+        })->all());
     }
 
     /**

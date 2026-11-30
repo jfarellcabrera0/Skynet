@@ -40,6 +40,10 @@ dependencies {
     api(libs.okhttp)
     api(libs.serialization.json)
     implementation(libs.zxing.embedded)
+    implementation(libs.markwon.core)
+    implementation(libs.markwon.strikethrough)
+    implementation(libs.markwon.tables)
+    implementation(libs.markwon.linkify)
 
     testImplementation(libs.junit)
     testImplementation(libs.okhttp.mockwebserver)

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\MobileChatController;
 use App\Http\Controllers\MobileDeviceController;
 use App\Http\Controllers\OwntracksController;
 use App\Http\Controllers\PushFeedbackController;
@@ -67,6 +68,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::delete('/me', [MobileDeviceController::class, 'revoke'])->name('revoke');
         Route::post('/chat', [ChatController::class, 'store'])->name('chat.store');
         Route::get('/chat/history', [ChatController::class, 'history'])->name('chat.history');
+        Route::get('/chat/sessions', [MobileChatController::class, 'sessions'])->name('chat.sessions');
         Route::post('/tts', [ChatController::class, 'speak'])->name('tts.speak');
     });
 
