@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Conversation;
-use App\Models\Message;
 use App\Models\User;
 use App\Services\ConversationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;

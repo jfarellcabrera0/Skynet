@@ -107,7 +107,9 @@ it('saves the offer as a parameterised workflow, mirrored in the vault, and repl
     expect($saved->toolCalls[0]['result'])->toBe([
         'status' => 'saved', 'herramienta' => 'flujo_tiempo_ahora', 'parametros' => ['ciudad'], 'pasos' => ['get_current_time', 'get_weather_mock'],
     ])->and($saved->reply)->toBe('Guardado.')
-        ->and(File::get($this->vault.'/Flujos/tiempo_ahora.md'))->toContain('`get_weather_mock` {"city":"{{ciudad}}"}');
+        ->and(File::get($this->vault.'/Flujos/tiempo_ahora.md'))->toContain('2. Ver el tiempo en «ciudad»')
+        ->and(File::get($this->vault.'/Flujos/tiempo_ahora.md'))->toContain('"city": "{{param.ciudad}}"')
+        ->and(Workflow::query()->sole()->graph['steps'][1]['args'])->toBe(['city' => '{{param.ciudad}}']);
 
     $tool = fresh_registry()->get('flujo_tiempo_ahora');
 

@@ -2,7 +2,6 @@
 
 namespace App\Workflows;
 
-use App\Approvals\ApprovalGate;
 use App\Approvals\Effect;
 use App\Models\Workflow;
 use App\Tools\Contracts\DeclaresEffect;
@@ -12,12 +11,17 @@ use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use App\Tools\Schema;
 use App\Tools\ToolRegistry;
+use App\Workflows\Graph\GraphDescriber;
+use App\Workflows\Graph\GraphRunner;
+use App\Workflows\Graph\RefResolver;
+use App\Workflows\Graph\UnresolvedReference;
+use App\Workflows\Graph\WorkflowGraph;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
 
 /**
- * A saved workflow, exposed as one tool: one call replays the whole chain
- * of tool calls with the given parameters, no re-planning.
+ * A saved workflow, exposed as one tool: one call runs its graph with the
+ * given parameters, no re-planning (docs/workflows.md).
  *
  * Its effect is the strongest effect of its steps, so the approval gate
  * asks once for the whole workflow when any step is external; the steps
@@ -46,7 +50,7 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
     public function description(): string
     {
         return 'Flujo guardado por el usuario: '.$this->workflow->description
-            .' (ejecuta '.implode(' → ', array_column($this->workflow->steps, 'tool')).'). '
+            .' (ejecuta '.implode(' → ', array_column(WorkflowGraph::flatten($this->workflow->graph()), 'tool')).'). '
             .'Úsalo cuando el usuario pida exactamente esto.';
     }
 
@@ -82,75 +86,44 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
 
     public function effect(): Effect
     {
-        $registry = app(ToolRegistry::class);
-        $effect = Effect::Read;
-
-        foreach ($this->workflow->steps as $step) {
-            if (! $registry->has($step['tool'])) {
-                continue;
-            }
-
-            $stepEffect = ApprovalGate::effectOf($registry->get($step['tool']));
-
-            if ($stepEffect === Effect::External) {
-                return Effect::External;
-            }
-
-            if ($stepEffect === Effect::Internal) {
-                $effect = Effect::Internal;
-            }
-        }
-
-        return $effect;
+        return WorkflowGraph::effect($this->workflow->graph(), app(ToolRegistry::class));
     }
 
     public function describe(array $args): string
     {
-        // Show what will really run: each step, described by its own tool
-        // when it has an effect, with the parameters filled in.
-        $values = [];
+        // Show what will really run: each step in plain words, with the
+        // parameters and dates filled in.
+        $lines = GraphDescriber::lines($this->workflow->graph(), $args, app(ToolRegistry::class));
+        $numbered = array_map(fn (string $line, int $i): string => ($i + 1).') '.trim($line), $lines, array_keys($lines));
 
-        foreach ($this->workflow->parameters as $param) {
-            $value = $args[$param['name']] ?? null;
-            $values['{{'.$param['name'].'}}'] = is_scalar($value) ? (string) $value : '';
-        }
-
-        $registry = app(ToolRegistry::class);
-        $steps = [];
-
-        foreach ($this->workflow->steps as $i => $step) {
-            $filled = self::fill($step['arguments'], $values);
-            $tool = $registry->has($step['tool']) ? $registry->get($step['tool']) : null;
-
-            $steps[] = ($i + 1).') '.($tool instanceof DeclaresEffect
-                ? $tool->describe($filled)
-                : $step['tool'].' '.mb_substr((string) json_encode($filled, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 150));
-        }
-
-        return mb_substr('Ejecutar el flujo «'.$this->workflow->name.'»: '.implode('; ', $steps), 0, 500);
+        return mb_substr('Ejecutar el flujo «'.$this->workflow->name.'»: '.implode('; ', $numbered), 0, 500);
     }
 
     /**
-     * Every external step's own checks (e.g. allowed calendars) run before
-     * the gate asks.
+     * Every step's own checks (e.g. allowed calendars) run before the gate
+     * asks, for the steps whose arguments are already known.
      *
      * @param  array<string, mixed>  $args
      */
     public function validate(array $args): void
     {
-        $values = [];
-
-        foreach ($this->workflow->parameters as $param) {
-            $value = $args[$param['name']] ?? null;
-            $values['{{'.$param['name'].'}}'] = is_scalar($value) ? (string) $value : '';
-        }
-
         $registry = app(ToolRegistry::class);
+        $now = CarbonImmutable::now((string) config('app.assistant_timezone'));
 
-        foreach ($this->workflow->steps as $step) {
-            if ($registry->has($step['tool']) && method_exists($registry->get($step['tool']), 'validate')) {
-                $registry->get($step['tool'])->validate(self::fill($step['arguments'], $values));
+        foreach (WorkflowGraph::toolNodes($this->workflow->graph()) as $node) {
+            $name = (string) $node['tool'];
+
+            if (! $registry->has($name) || ! method_exists($registry->get($name), 'validate')) {
+                continue;
             }
+
+            try {
+                $filled = RefResolver::fill(is_array($node['args'] ?? null) ? $node['args'] : [], ['param' => $args], $now);
+            } catch (UnresolvedReference) {
+                continue; // depends on an earlier step's result
+            }
+
+            $registry->get($name)->validate($filled);
         }
     }
 
@@ -160,7 +133,7 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
      */
     public function execute(array $args): array
     {
-        $values = [];
+        $parameters = [];
 
         foreach ($this->workflow->parameters as $param) {
             $value = $args[$param['name']] ?? null;
@@ -169,49 +142,25 @@ class WorkflowTool implements DeclaresEffect, DescribesOutput, HasExampleArgumen
                 throw new InvalidArgumentException("{$this->name()} requires {$param['name']}.");
             }
 
-            $values['{{'.$param['name'].'}}'] = (string) $value;
+            $parameters[$param['name']] = (string) $value;
         }
 
         $registry = app(ToolRegistry::class);
-        $results = [];
+        $graph = $this->workflow->graph();
 
-        foreach ($this->workflow->steps as $step) {
-            if (! $registry->has($step['tool'])) {
+        foreach (WorkflowGraph::toolNodes($graph) as $node) {
+            if (! $registry->has((string) $node['tool'])) {
                 $this->workflow->update(['status' => Workflow::BROKEN]);
 
-                return ['error' => 'flujo_roto', 'herramienta' => $step['tool'],
+                return ['error' => 'flujo_roto', 'herramienta' => $node['tool'],
                     'instrucciones' => 'Una herramienta de este flujo ya no existe; el flujo se ha desactivado.'];
-            }
-
-            $arguments = self::fill($step['arguments'], $values);
-            $result = $registry->get($step['tool'])->execute($arguments);
-            $results[] = ['herramienta' => $step['tool'], 'resultado' => $result];
-
-            if (isset($result['error'])) {
-                break;
             }
         }
 
+        $run = (new GraphRunner($registry))->run($graph, $parameters);
         $this->workflow->update(['runs' => $this->workflow->runs + 1, 'last_run_at' => CarbonImmutable::now()]);
 
-        return ['flujo' => $this->workflow->name, 'pasos' => $results];
-    }
-
-    /**
-     * @param  array<string, mixed>  $arguments
-     * @param  array<string, string>  $values
-     * @return array<string, mixed>
-     */
-    private static function fill(array $arguments, array $values): array
-    {
-        $walk = function (mixed $node) use (&$walk, $values): mixed {
-            if (is_array($node)) {
-                return array_map($walk, $node);
-            }
-
-            return is_string($node) ? strtr($node, $values) : $node;
-        };
-
-        return $walk($arguments);
+        // A failed step surfaces as an error, so the model reports it.
+        return [...($run->ok() ? [] : ['error' => 'paso_fallido']), 'flujo' => $this->workflow->name, ...$run->toArray()];
     }
 }

@@ -2,11 +2,16 @@
 
 namespace App\Workflows;
 
+use App\Approvals\ApprovalGate;
+use App\Approvals\Effect;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowOffer;
 use App\Services\Notes\SkynetVault;
 use App\Tools\ToolRegistry;
+use App\Workflows\Graph\GraphDescriber;
+use App\Workflows\Graph\GraphValidator;
+use App\Workflows\Graph\WorkflowGraph;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -16,13 +21,16 @@ use InvalidArgumentException;
  *
  * The orchestrator, not the model, decides when to offer: two or more tool
  * calls, none failed or waiting for approval, and no saved workflow with the
- * same chain of tools. Saving replays the turn's literal calls, with the
- * values the model names turned into parameters.
+ * same chain of tools. Saving turns the turn into a graph (RecordedTurn):
+ * named values become parameters, values copied from an earlier result
+ * become references to it, and nearby dates become relative.
  */
 class WorkflowRecorder
 {
     /** Tools that are never part of a recipe. */
     private const EXCLUDED = ['guardar_flujo', 'confirmar_accion', 'guardar_nota'];
+
+    private const RESULT_BYTES_CAP = 20000;
 
     public const OFFER = '¿Quieres que lo guarde como flujo para tenerlo siempre listo?';
 
@@ -88,33 +96,47 @@ class WorkflowRecorder
             return ['error' => 'nombre_en_uso', 'nombre' => $slug];
         }
 
-        $steps = $offer->steps;
-        $params = [];
+        $values = [];
 
         foreach ($parameters as $param => $value) {
             $param = Str::slug((string) $param, '_');
 
-            if ($param === '' || ! is_scalar($value) || (string) $value === '') {
-                continue;
+            if ($param !== '' && is_scalar($value) && (string) $value !== '') {
+                $values[$param] = (string) $value;
             }
-
-            [$steps, $found] = self::parameterise($steps, (string) $value, '{{'.$param.'}}');
-
-            if (! $found) {
-                return ['error' => 'parametro_no_encontrado', 'parametro' => $param,
-                    'instrucciones' => "El valor «{$value}» no aparece en los argumentos de las herramientas usadas."];
-            }
-
-            $params[] = ['name' => $param, 'description' => 'p. ej. '.mb_substr((string) $value, 0, 80)];
         }
 
         $registry = app(ToolRegistry::class);
 
-        foreach ($steps as $step) {
+        foreach ($offer->steps as $step) {
             if (! $registry->has($step['tool'])) {
                 return ['error' => 'herramienta_desconocida', 'herramienta' => $step['tool']];
             }
         }
+
+        $recorded = RecordedTurn::toGraph(
+            $offer->steps,
+            $values,
+            $offer->created_at ?? CarbonImmutable::now(),
+            fn (string $tool): bool => $registry->has($tool) && ApprovalGate::effectOf($registry->get($tool)) === Effect::Read,
+        );
+
+        if ($recorded['missing'] !== []) {
+            $param = $recorded['missing'][0];
+
+            return ['error' => 'parametro_no_encontrado', 'parametro' => $param,
+                'instrucciones' => "El valor «{$values[$param]}» no aparece en los argumentos de las herramientas usadas."];
+        }
+
+        $graph = $recorded['graph'];
+        $check = app(GraphValidator::class)->validate($graph, array_keys($values));
+
+        if ($check['problems'] !== []) {
+            return ['error' => 'flujo_no_valido', 'problemas' => array_slice($check['problems'], 0, 5)];
+        }
+
+        $params = array_map(fn (string $name, string $value): array => ['name' => $name, 'description' => 'p. ej. '.mb_substr($value, 0, 80)], array_keys($values), $values);
+        $steps = WorkflowGraph::flatten($graph);
 
         $workflow = Workflow::create([
             'user_id' => $user->id,
@@ -123,6 +145,7 @@ class WorkflowRecorder
             'description' => mb_substr(trim($description) !== '' ? trim($description) : $name, 0, 500),
             'parameters' => $params,
             'steps' => $steps,
+            'graph' => $graph,
             'signature' => self::signature($steps),
             'status' => Workflow::ACTIVE,
         ]);
@@ -171,9 +194,16 @@ class WorkflowRecorder
         $lines[] = '## Pasos';
         $lines[] = '';
 
-        foreach ($workflow->steps as $i => $step) {
-            $lines[] = ($i + 1).'. `'.$step['tool'].'` '.json_encode($step['arguments'], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        foreach (GraphDescriber::lines($workflow->graph(), [], app(ToolRegistry::class)) as $i => $line) {
+            $lines[] = ($i + 1).'. '.trim($line);
         }
+
+        $lines[] = '';
+        $lines[] = '## Grafo';
+        $lines[] = '';
+        $lines[] = '```json';
+        $lines[] = (string) json_encode($workflow->graph(), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $lines[] = '```';
 
         try {
             $this->vault->put('Flujos/'.$workflow->name.'.md', implode("\n", $lines)."\n");
@@ -188,7 +218,7 @@ class WorkflowRecorder
      * waiting for approval (not a turn worth repeating as-is).
      *
      * @param  list<array{name: string, arguments: array<string, mixed>, result: array<string, mixed>}>  $trace
-     * @return list<array{tool: string, arguments: array<string, mixed>}>|null
+     * @return list<array{tool: string, arguments: array<string, mixed>, result?: array<string, mixed>}>|null
      */
     private static function steps(array $trace): ?array
     {
@@ -203,7 +233,10 @@ class WorkflowRecorder
                 continue;
             }
 
-            $steps[] = ['tool' => $call['name'], 'arguments' => $call['arguments']];
+            // The result lets the graph reference it instead of replaying a
+            // literal (RecordedTurn); oversized results are left out.
+            $result = strlen((string) json_encode($call['result'])) <= self::RESULT_BYTES_CAP ? $call['result'] : null;
+            $steps[] = array_filter(['tool' => $call['name'], 'arguments' => $call['arguments'], 'result' => $result], fn (mixed $v): bool => $v !== null);
         }
 
         return $steps;
@@ -215,36 +248,5 @@ class WorkflowRecorder
     private static function signature(array $steps): string
     {
         return hash('sha256', implode('>', array_column($steps, 'tool')));
-    }
-
-    /**
-     * Replace a literal value with a placeholder in every string argument.
-     *
-     * @param  list<array{tool: string, arguments: array<string, mixed>}>  $steps
-     * @return array{0: list<array{tool: string, arguments: array<string, mixed>}>, 1: bool}
-     */
-    private static function parameterise(array $steps, string $value, string $placeholder): array
-    {
-        $found = false;
-
-        $walk = function (mixed $node) use (&$walk, &$found, $value, $placeholder): mixed {
-            if (is_array($node)) {
-                return array_map($walk, $node);
-            }
-
-            if (is_string($node) && str_contains($node, $value)) {
-                $found = true;
-
-                return str_replace($value, $placeholder, $node);
-            }
-
-            return $node;
-        };
-
-        foreach ($steps as $i => $step) {
-            $steps[$i]['arguments'] = $walk($step['arguments']);
-        }
-
-        return [$steps, $found];
     }
 }

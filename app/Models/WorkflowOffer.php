@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property int $user_id
  * @property string|null $session_id
- * @property list<array{tool: string, arguments: array<string, mixed>}> $steps
+ * @property list<array{tool: string, arguments: array<string, mixed>, result?: array<string, mixed>}> $steps (results let the saved graph reference them)
  * @property CarbonImmutable|null $accepted_at
  * @property CarbonImmutable|null $created_at
  */
