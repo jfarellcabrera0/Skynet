@@ -2,11 +2,13 @@
 
 namespace App\Tools;
 
+use App\Approvals\Effect;
 use App\Location\Geo;
 use App\Models\LocationPoint;
 use App\Models\Place;
 use App\Models\User;
 use App\Models\Visit;
+use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -15,7 +17,7 @@ use InvalidArgumentException;
  * lugar_id it names where the owner is now, or the last place visited.
  * Internal effect: only Skynet's own memory changes.
  */
-class NombrarLugar implements Tool
+class NombrarLugar implements DeclaresEffect, Tool
 {
     public function name(): string
     {
@@ -27,6 +29,16 @@ class NombrarLugar implements Tool
         return 'Pone nombre a un lugar del historial de ubicaciones (p. ej. "esto es mi casa", "llama a este sitio Gimnasio"). '
             .'Sin lugar_id, nombra el lugar donde está el usuario ahora o el último que visitó. '
             .'lugar_id viene de donde_estuve.';
+    }
+
+    public function effect(): Effect
+    {
+        return Effect::Internal;
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Llamar «'.(is_string($args['nombre'] ?? null) ? $args['nombre'] : '').'» a un lugar';
     }
 
     public function schema(): array

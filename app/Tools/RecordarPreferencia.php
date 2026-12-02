@@ -3,6 +3,8 @@
 namespace App\Tools;
 
 use App\Services\MemoryService;
+use App\Approvals\Effect;
+use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -13,7 +15,7 @@ use InvalidArgumentException;
  * memory-recording intent ("recordá que...", "remember that...") so the model
  * does not over-trigger it on ordinary conversation.
  */
-class RecordarPreferencia implements Tool
+class RecordarPreferencia implements DeclaresEffect, Tool
 {
     public function __construct(private readonly MemoryService $memory) {}
 
@@ -27,6 +29,16 @@ class RecordarPreferencia implements Tool
         return 'Stores a user preference in long-term memory so it is recalled in future turns. '
             .'Use ONLY when the user explicitly asks you to remember or record a preference '
             .'(e.g. "recordá que prefiero...", "remember that I like..."). Do not use for normal conversation.';
+    }
+
+    public function effect(): Effect
+    {
+        return Effect::Internal;
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Recordar: '.(is_string($args['preferencia'] ?? null) ? $args['preferencia'] : '');
     }
 
     public function schema(): array

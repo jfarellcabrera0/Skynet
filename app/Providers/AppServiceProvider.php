@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Approvals\ApprovalGate;
 use App\Observations\CollectorRegistry;
 use App\Observations\Collectors\CalendarCollector;
 use App\Observations\Collectors\ConversationCollector;
@@ -16,8 +17,10 @@ use App\Services\Geocoding\ReverseGeocoder;
 use App\Services\Gmail\ApiclientGmailMessagesReader;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\ApiclientCalendarEventsReader;
+use App\Services\Google\ApiclientCalendarEventsWriter;
 use App\Services\Google\ApiclientGoogleOAuthClient;
 use App\Services\Google\CalendarEventsReader;
+use App\Services\Google\CalendarEventsWriter;
 use App\Services\Google\GoogleOAuthClient;
 use App\Services\Ollama\EmbeddingProvider;
 use App\Services\Ollama\OllamaClient;
@@ -39,7 +42,9 @@ use App\Tools\BuscarCorreos;
 use App\Tools\BuscarNotas;
 use App\Tools\BuscarWeb;
 use App\Tools\ConfigurarAvisos;
+use App\Tools\ConfirmarAccion;
 use App\Tools\ConsultarEstadoOpencode;
+use App\Tools\CrearEvento;
 use App\Tools\DondeEstuve;
 use App\Tools\Dummy\CalculateSum;
 use App\Tools\Dummy\GetCurrentTime;
@@ -81,6 +86,8 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(ConfigurarAvisos::class));
             $registry->register($this->app->make(DondeEstuve::class));
             $registry->register($this->app->make(NombrarLugar::class));
+            $registry->register($this->app->make(CrearEvento::class));
+            $registry->register($this->app->make(ConfirmarAccion::class));
 
             return $registry;
         });
@@ -109,6 +116,11 @@ class AppServiceProvider extends ServiceProvider
         // Vendor seam: tests bind fakes here (apiclient Guzzle bypasses Http::fake).
         $this->app->bind(CalendarEventsReader::class, ApiclientCalendarEventsReader::class);
         $this->app->bind(GmailMessagesReader::class, ApiclientGmailMessagesReader::class);
+        $this->app->bind(CalendarEventsWriter::class, ApiclientCalendarEventsWriter::class);
+
+        // One gate per request, so the turn marker set by the orchestrator is
+        // the one confirmar_accion checks.
+        $this->app->singleton(ApprovalGate::class);
 
         // Web seam: plain Laravel Http (Http::fake intercepts directly). Bound
         // via a factory closure so the composite's two WebKnowledgeReader deps
