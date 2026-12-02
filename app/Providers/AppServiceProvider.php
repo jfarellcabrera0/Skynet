@@ -10,6 +10,9 @@ use App\Reminders\ModelEventClassifier;
 use App\Reminders\RuleBasedEventClassifier;
 use App\Services\Brain\ChatModel;
 use App\Services\Brain\LlamaServerChatClient;
+use App\Services\Geocoding\NominatimReverseGeocoder;
+use App\Services\Geocoding\NullReverseGeocoder;
+use App\Services\Geocoding\ReverseGeocoder;
 use App\Services\Gmail\ApiclientGmailMessagesReader;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\ApiclientCalendarEventsReader;
@@ -37,6 +40,7 @@ use App\Tools\BuscarNotas;
 use App\Tools\BuscarWeb;
 use App\Tools\ConfigurarAvisos;
 use App\Tools\ConsultarEstadoOpencode;
+use App\Tools\DondeEstuve;
 use App\Tools\Dummy\CalculateSum;
 use App\Tools\Dummy\GetCurrentTime;
 use App\Tools\Dummy\GetWeatherMock;
@@ -44,6 +48,7 @@ use App\Tools\ExtraerTrackingAmazon;
 use App\Tools\GuardarNota;
 use App\Tools\LeerCorreo;
 use App\Tools\ListarEventosCalendario;
+use App\Tools\NombrarLugar;
 use App\Tools\RecordarPreferencia;
 use App\Tools\ToolRegistry;
 use Carbon\CarbonImmutable;
@@ -74,6 +79,8 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(GuardarNota::class));
             $registry->register($this->app->make(ConsultarEstadoOpencode::class));
             $registry->register($this->app->make(ConfigurarAvisos::class));
+            $registry->register($this->app->make(DondeEstuve::class));
+            $registry->register($this->app->make(NombrarLugar::class));
 
             return $registry;
         });
@@ -133,6 +140,12 @@ class AppServiceProvider extends ServiceProvider
             'model' => $this->app->make(ModelEventClassifier::class),
             default => $this->app->make(RuleBasedEventClassifier::class),
         });
+
+        // Geocoding seam: local Nominatim when configured, else places stay
+        // unnamed. Plain Laravel Http; tests use Http::fake or the null one.
+        $this->app->bind(ReverseGeocoder::class, fn (): ReverseGeocoder => (string) config('location.nominatim.base_url') !== ''
+            ? $this->app->make(NominatimReverseGeocoder::class)
+            : $this->app->make(NullReverseGeocoder::class));
 
         // Push seam: self-hosted ntfy, or off. Plain Laravel Http, so Http::fake
         // works; tests bind FakePushChannel.

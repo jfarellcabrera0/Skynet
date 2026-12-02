@@ -109,7 +109,8 @@ The Android [OwnTracks](https://owntracks.org) app posts each GPS fix to `POST /
 
 1. Set `OWNTRACKS_PASSWORD` (and optionally `OWNTRACKS_USERNAME`, default `skynet`) in `.env`. With no password, the endpoint refuses everything.
 2. Expose **only that path** to your tailnet, not the whole app: `tailscale serve --bg --https=8444 --set-path=/ingest/owntracks http://127.0.0.1:8010/ingest/owntracks` (use your `APP_PORT`).
-3. In OwnTracks: Preferences → Connection → Mode **HTTP**, URL `https://<your-pc>.<tailnet>.ts.net:8444/ingest/owntracks`, and the username and password from step 1. Under Advanced, a locator interval of 120 s in move mode catches short stops.
+3. (Optional) Name places automatically with a local geocoder: `docker compose --profile geo up -d nominatim` (the first import of Catalonia takes a while), then set `NOMINATIM_BASE_URL=http://nominatim:8080` (from the app container) or `http://127.0.0.1:8088` (from the host). Without it, name places in chat: "esto es el gimnasio".
+4. In OwnTracks: Preferences → Connection → Mode **HTTP**, URL `https://<your-pc>.<tailnet>.ts.net:8444/ingest/owntracks`, and the username and password from step 1. Under Advanced, a locator interval of 120 s in move mode catches short stops.
 
 ## Voice models
 

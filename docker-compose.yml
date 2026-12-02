@@ -89,7 +89,29 @@ services:
       timeout: 3s
       retries: 5
 
+  # Local reverse geocoding for place names (profile: geo), so coordinates
+  # never leave the machine. The first start downloads the Catalonia extract
+  # (~275 MB) and imports it, which takes a while; later starts are quick.
+  # Then set NOMINATIM_BASE_URL (http://nominatim:8080 from the app container).
+  nominatim:
+    profiles: [geo]
+    image: mediagis/nominatim:5.1
+    container_name: skynet-nominatim
+    restart: unless-stopped
+    shm_size: 1g
+    environment:
+      PBF_URL: ${NOMINATIM_PBF_URL:-https://download.geofabrik.de/europe/spain/cataluna-latest.osm.pbf}
+      REPLICATION_URL: ${NOMINATIM_REPLICATION_URL:-https://download.geofabrik.de/europe/spain/cataluna-updates/}
+      IMPORT_STYLE: full
+      THREADS: "4"
+      NOMINATIM_PASSWORD: ${NOMINATIM_DB_PASSWORD:-nominatim}
+    ports:
+      - "127.0.0.1:${NOMINATIM_PORT:-8088}:8080"
+    volumes:
+      - skynet-nominatim-data:/var/lib/postgresql/16/main
+
 volumes:
+  skynet-nominatim-data:
   skynet-ntfy-data:
   skynet-mysql-data:
   skynet-app-vendor:
