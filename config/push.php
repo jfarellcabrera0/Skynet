@@ -12,7 +12,7 @@ return [
     | subscribes to without Firebase. "null" keeps notifications in-app only,
     | so setups without ntfy are unaffected.
     */
-    'driver' => env('PUSH_DRIVER', 'null'),
+    'driver' => env('PUSH_DRIVER') ?: 'null',
 
     'ntfy' => [
         // Where the app publishes. From the app container: http://ntfy.

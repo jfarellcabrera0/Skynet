@@ -5,6 +5,9 @@ namespace App\Providers;
 use App\Observations\CollectorRegistry;
 use App\Observations\Collectors\CalendarCollector;
 use App\Observations\Collectors\ConversationCollector;
+use App\Reminders\EventClassifier;
+use App\Reminders\ModelEventClassifier;
+use App\Reminders\RuleBasedEventClassifier;
 use App\Services\Brain\ChatModel;
 use App\Services\Brain\LlamaServerChatClient;
 use App\Services\Gmail\ApiclientGmailMessagesReader;
@@ -32,6 +35,7 @@ use App\Services\Web\Wikipedia\WikipediaReader;
 use App\Tools\BuscarCorreos;
 use App\Tools\BuscarNotas;
 use App\Tools\BuscarWeb;
+use App\Tools\ConfigurarAvisos;
 use App\Tools\ConsultarEstadoOpencode;
 use App\Tools\Dummy\CalculateSum;
 use App\Tools\Dummy\GetCurrentTime;
@@ -69,6 +73,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(BuscarNotas::class));
             $registry->register($this->app->make(GuardarNota::class));
             $registry->register($this->app->make(ConsultarEstadoOpencode::class));
+            $registry->register($this->app->make(ConfigurarAvisos::class));
 
             return $registry;
         });
@@ -121,6 +126,13 @@ class AppServiceProvider extends ServiceProvider
         // tests bind FakeSpeechToText / FakeTextToSpeech.
         $this->app->bind(SpeechToText::class, WhisperCppSpeechToText::class);
         $this->app->bind(TextToSpeech::class, LlamaServerTextToSpeech::class);
+
+        // Reminder classification: keyword rules, optionally refined by the
+        // local brain for events the rules don't recognise.
+        $this->app->bind(EventClassifier::class, fn (): EventClassifier => match (config('reminders.classifier')) {
+            'model' => $this->app->make(ModelEventClassifier::class),
+            default => $this->app->make(RuleBasedEventClassifier::class),
+        });
 
         // Push seam: self-hosted ntfy, or off. Plain Laravel Http, so Http::fake
         // works; tests bind FakePushChannel.
