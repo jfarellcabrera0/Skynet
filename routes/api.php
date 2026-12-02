@@ -5,6 +5,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\MobileChatController;
 use App\Http\Controllers\MobileDeviceController;
 use App\Http\Controllers\MobileGoogleController;
+use App\Http\Controllers\MobileLabController;
 use App\Http\Controllers\MobileSettingsController;
 use App\Http\Controllers\MobileVoiceController;
 use App\Http\Controllers\OwntracksController;
@@ -108,6 +109,14 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
 
     Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_LAB)->group(function () {
         Route::get('/tools', [ToolController::class, 'index'])->name('tools.index');
+
+        // The model lab's tabs, proxied to the lab server (MobileLabController).
+        Route::get('/lab/health', [MobileLabController::class, 'health'])->name('lab.health');
+        Route::get('/lab/system', [MobileLabController::class, 'system'])->name('lab.system');
+        Route::post('/lab/brain', [MobileLabController::class, 'brain'])->name('lab.brain');
+        Route::post('/lab/stt', [MobileLabController::class, 'stt'])->name('lab.stt');
+        Route::post('/lab/tts', [MobileLabController::class, 'tts'])->name('lab.tts');
+        Route::post('/lab/decision', [MobileLabController::class, 'decision'])->name('lab.decision');
         Route::post('/tools/{name}', [ToolController::class, 'run'])
             ->where('name', '[A-Za-z0-9_\-]+')
             ->name('tools.run');
