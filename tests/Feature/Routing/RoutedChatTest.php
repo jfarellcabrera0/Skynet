@@ -33,7 +33,7 @@ it('sends only the routed tools to the brain and reports the route', function ()
 
     $result = app(ChatOrchestrator::class)->handle('Recuerda que no como carne', 'routed');
 
-    Http::assertSent(fn ($request) => sentToolNames($request) === ['recordar_preferencia', 'mas_herramientas']);
+    Http::assertSent(fn ($request) => sentToolNames($request) === ['recordar_preferencia', 'planificar_flujo', 'mas_herramientas']);
     expect($result->metrics['route']['leaves'])->toBe(['memoria'])
         ->and($result->metrics['route']['reason'])->toBe('routed')
         ->and(Message::query()->where('role', 'assistant')->sole()->route)->toBe(['memoria']);
@@ -49,7 +49,7 @@ it('gives every tool after the brain asks for more', function () {
     $result = app(ChatOrchestrator::class)->handle('Apunta cena el viernes', 'escalate');
 
     $requests = Http::recorded()->map(fn ($pair) => sentToolNames($pair[0]))->all();
-    expect($requests[0])->toBe(['recordar_preferencia', 'mas_herramientas'])
+    expect($requests[0])->toBe(['recordar_preferencia', 'planificar_flujo', 'mas_herramientas'])
         ->and($requests[1])->toContain('crear_evento', 'buscar_web', 'recordar_preferencia')
         ->and($requests[1])->not->toContain('mas_herramientas')
         ->and($result->toolCalls)->toBe([])

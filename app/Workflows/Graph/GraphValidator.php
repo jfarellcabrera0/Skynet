@@ -141,7 +141,8 @@ final class GraphValidator
         $name = $node['tool'];
 
         if (! is_string($name) || ! $this->registry->has($name)) {
-            $this->problems[] = "{$where}: unknown tool [".(is_string($name) ? $name : '?').'].';
+            $this->problems[] = "{$where}: unknown tool [".(is_string($name) ? $name : '?').'].'
+                .(in_array($name, WorkflowGraph::KINDS, true) ? " \"{$name}\" is a kind of step, not a tool: write {\"id\": …, \"{$name}\": …}." : '');
 
             return null;
         }

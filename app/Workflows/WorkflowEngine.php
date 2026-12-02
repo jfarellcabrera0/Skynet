@@ -24,14 +24,17 @@ class WorkflowEngine
     public function __construct(private readonly ToolRegistry $registry) {}
 
     /**
+     * $gateExternal sends every external step through the approval gate
+     * (see StepPolicy).
+     *
      * @param  array<string, mixed>  $graph
      * @param  array<string, mixed>  $parameters
      * @return array{result: RunResult, run: WorkflowRun}
      */
-    public function run(array $graph, array $parameters, int $userId, ?Workflow $workflow = null, ?WorkflowRun $resume = null): array
+    public function run(array $graph, array $parameters, int $userId, ?Workflow $workflow = null, ?WorkflowRun $resume = null, bool $gateExternal = false): array
     {
         $record = $this->start($graph, $parameters, $userId, $workflow, WorkflowRun::LIVE, $resume);
-        $policy = new StepPolicy($userId, $record->id, self::reusable($resume));
+        $policy = new StepPolicy($userId, $record->id, self::reusable($resume), $gateExternal);
         $result = (new GraphRunner($this->registry, $policy))->run($graph, $parameters);
 
         $this->finish($record, $result);

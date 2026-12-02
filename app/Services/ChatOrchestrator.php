@@ -52,6 +52,12 @@ class ChatOrchestrator
         .'then a concise structured body (an intro line, then headings and bullet points) '
         .'summarising the learning.';
 
+    /** When to plan instead of calling tools one by one (docs/workflows.md). */
+    private const PLANNING_GUIDANCE = "\n\nPlanning: when a request needs several tools chained (one step uses another's result), "
+        .'or the user wants something they can repeat, call planificar_flujo with the full request and every detail you know. '
+        .'Show the steps it returns in plain words and ask for approval; on a clear yes call aprobar_plan. '
+        .'For a single lookup or action, call that tool directly.';
+
     /** How to handle the approval gate's answer for external actions. */
     private const APPROVAL_GUIDANCE = "\n\nApprovals: when a tool result has status pending_approval, the action has NOT been done. "
         .'Tell the user in one sentence what you are about to do and ask them to confirm. '
@@ -298,6 +304,7 @@ class ChatOrchestrator
         $prompt = self::SYSTEM_PROMPT_BASE
             .self::NOTE_GEN_GUIDANCE
             .self::APPROVAL_GUIDANCE
+            .self::PLANNING_GUIDANCE
             .' Current date/time: '
             .$now->format('l, Y-m-d H:i').' ('.$now->getTimezone()->getName().'). '
             ."Use this to resolve relative dates like 'today'.";

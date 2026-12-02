@@ -97,6 +97,24 @@ A workflow counts as external as a whole (one approval before the run) only when
 
 **Health:** a successful run resets `workflows.consecutive_failures`. After `workflows.failures_before_repair` failures in a row (default 2), the workflow becomes `needs_repair` and is hidden from the brain until it is repaired.
 
+## Planning
+
+For a request that needs several chained tools, or something the user wants to repeat, the brain calls `planificar_flujo` with the whole request and every detail it knows. The tool is always offered, except on plain chat. `Planner` then:
+
+1. Asks Laya whether a **saved workflow** already does this, as a choice over the saved workflows' descriptions. If it is sure, the brain is told to run that workflow instead.
+2. Routes the objective with Laya. The routed tools head the **catalog** (args with types, and the declared output fields) that the brain plans from. The catalog lists every routable tool: plans often cross branches (the calendar, then travel times), and this is a one-off call that costs the chat context nothing.
+3. Asks the brain for `{nombre, descripcion, parametros, grafo}`, with JSON constrained by a schema of the step shape (`StructuredChatModel`: llama-server `json_schema`, Ollama `format`).
+4. Validates and dry-runs the graph, using each parameter's value from the request as `ejemplo`. Validation problems, or a dry-run failure that means the graph is wrong (`invalid_arguments`, `reference_failed`, …), go back to the brain for a corrected graph, up to `workflows.plan_attempts` (3) answers in all. Missing data (`no_result`, `google_not_connected`) is reported, not repaired. A slip small models make, `{"tool": "stop"}`, is turned into a stop step.
+5. Stores the plan as a `WorkflowPlan` (pending, append-only; a newer plan in the session supersedes it) and returns the steps in plain words, plus what the dry run found (`ensayo`).
+
+The brain explains the steps in functional terms and asks. `aprobar_plan` is offered while a plan waits, and records the answer:
+- **Approval** counts only as the owner's own clear yes (`ConfirmarAccion::isAffirmative`), typed in the same session after the plan was shown.
+- **On approval** (`PlanApproval`), the plan runs live with the request's values. When the run works, it is saved as a workflow, so next time it runs without planning.
+- **In that first run, every external step still goes through the approval gate:** a server-written summary of the exact call, a phone notification, and an owner-typed yes. The yes that approved the plan answered the brain's paraphrase, which content the brain had read could have steered. Later runs of the saved workflow are approved with `GraphDescriber`'s own summary.
+- **A "no"** rejects the plan, and the brain asks what to change and plans again.
+
+Measured on 2026-11-30 against the live Qwen3.5-9B and Laya, with three Spanish requests (web search plus a note, Amazon emails to tracking, tomorrow's appointments to travel times): every plan validated, in 1–3 answers and 5–17 s. With only Laya's routed tools in the catalog, the cross-branch request produced a plan that was valid but wrong, which is why the catalog is full.
+
 ## Saving a turn as a workflow
 
 After a successful turn with two or more tool calls, Skynet offers to save it (`WorkflowRecorder`). The offer keeps each call's result. `RecordedTurn` turns the calls into a graph that generalises:

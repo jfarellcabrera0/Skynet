@@ -43,6 +43,7 @@ use App\Services\Web\Ddg\DdgInstantAnswerReader;
 use App\Services\Web\FallbackWebKnowledgeReader;
 use App\Services\Web\WebKnowledgeReader;
 use App\Services\Web\Wikipedia\WikipediaReader;
+use App\Tools\AprobarPlan;
 use App\Tools\BuscarCorreos;
 use App\Tools\BuscarNotas;
 use App\Tools\BuscarWeb;
@@ -60,6 +61,7 @@ use App\Tools\GuardarNota;
 use App\Tools\LeerCorreo;
 use App\Tools\ListarEventosCalendario;
 use App\Tools\NombrarLugar;
+use App\Tools\PlanificarFlujo;
 use App\Tools\PlanificarRuta;
 use App\Tools\RecordarPreferencia;
 use App\Tools\ToolRegistry;
@@ -101,6 +103,8 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(ConfirmarAccion::class));
             $registry->register($this->app->make(PlanificarRuta::class));
             $registry->register($this->app->make(GuardarFlujo::class));
+            $registry->register($this->app->make(PlanificarFlujo::class));
+            $registry->register($this->app->make(AprobarPlan::class));
 
             // Saved workflows, each one a tool (most used first, capped so the
             // tool list stays small for the local model).

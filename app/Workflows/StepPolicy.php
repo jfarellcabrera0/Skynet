@@ -23,7 +23,10 @@ use Illuminate\Http\Client\ConnectionException;
  *   of repeated (idempotency per run and step path);
  * - an external step whose arguments use run-time results (an email
  *   subject, a found id) goes through the approval gate with its resolved
- *   arguments: the user approves the real call, and the run waits there;
+ *   arguments: the user approves the real call, and the run waits there.
+ *   With $gateExternal (the first run of a just-approved plan) every
+ *   external step does, since the user's yes answered the brain's
+ *   paraphrase of the plan, not a server-written description of the call;
  * - other external steps (covered by the run's own approval) are written
  *   to the action audit, as the approval gate does for single calls.
  */
@@ -36,6 +39,7 @@ final class StepPolicy
         private readonly ?int $userId = null,
         private readonly ?int $runId = null,
         private readonly array $reuse = [],
+        private readonly bool $gateExternal = false,
     ) {}
 
     /**
@@ -60,7 +64,7 @@ final class StepPolicy
             return ['result' => $this->reuse[$path], 'mode' => 'reused'];
         }
 
-        if ($effect === Effect::External && WorkflowGraph::runtimeReferences($raw) !== []) {
+        if ($effect === Effect::External && ($this->gateExternal || WorkflowGraph::runtimeReferences($raw) !== [])) {
             try {
                 return ['result' => app(ApprovalGate::class)->run($tool, $args), 'mode' => 'approval'];
             } catch (\Throwable $e) {
