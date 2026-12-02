@@ -10,7 +10,7 @@ return [
         'base_url' => env('BRAIN_URL', 'http://127.0.0.1:5190/brain'),
 
         // llama-server serves one model and ignores this; it is sent for logs.
-        'model' => env('BRAIN_MODEL', 'qwen3.5-27b'),
+        'model' => env('BRAIN_MODEL', 'qwen3.5-9b'),
 
         // Qwen3.5 thinks by default. Off keeps turns fast; on trades latency
         // for better tool planning.
@@ -24,8 +24,9 @@ return [
 
         'max_tokens' => (int) env('BRAIN_MAX_TOKENS', 1024),
 
-        // A CPU-offloaded 27B model decodes at single-digit tok/s, and the
-        // first turn also prefills the tool definitions.
+        // Generous on purpose: a larger, CPU-offloaded brain (BRAIN_FILE)
+        // decodes at single-digit tok/s, and the first turn also prefills
+        // the tool definitions.
         'timeout' => (int) env('BRAIN_TIMEOUT', 300),
     ],
 
