@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- STT, Pipeline and push-to-talk in Chat; audio only goes to the paired PC. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
     <!-- allowBackup=false: the device token must not leave the phone in a cloud backup. -->
     <application
         android:allowBackup="false"

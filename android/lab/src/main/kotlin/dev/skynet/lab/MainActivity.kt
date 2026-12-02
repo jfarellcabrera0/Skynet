@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
@@ -18,14 +17,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.skynet.core.net.Scopes
+import dev.skynet.core.net.SkynetClient
 import dev.skynet.core.session.SessionState
 import dev.skynet.core.session.SessionViewModel
 import dev.skynet.core.ui.ConnectionCard
@@ -59,14 +59,15 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** Same tabs, same order as tools/model-lab. Tab names are the lab's own. */
-private val LAB_TABS = listOf("Chat", "Tools", "Brain", "STT", "TTS", "Decision", "Pipeline")
+/** Same tabs, same order as tools/model-lab, plus the sidebar as "Sistema". */
+private val LAB_TABS = listOf("Chat", "Tools", "Brain", "STT", "TTS", "Decision", "Pipeline", "Sistema")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun Lab(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: () -> Unit) {
     val tabs = LAB_TABS + stringResource(R.string.tab_connection)
-    var selected by rememberSaveable { mutableIntStateOf(tabs.lastIndex) }
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val api = remember(state.credentials) { SkynetClient(state.credentials.baseUrl, state.credentials.token) }
 
     Scaffold { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
@@ -75,13 +76,19 @@ private fun Lab(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: () 
                     Tab(selected = selected == index, onClick = { selected = index }, text = { Text(title) })
                 }
             }
-            if (selected == tabs.lastIndex) {
-                Column(Modifier.padding(16.dp)) {
-                    ConnectionCard(state, onRefresh = onRefresh, onUnpair = onUnpair)
-                }
-            } else {
-                Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.tab_coming), style = MaterialTheme.typography.bodyLarge)
+            Box(Modifier.weight(1f)) {
+                when (selected) {
+                    0 -> LabChatTab(state, api, onRevoked = onRefresh)
+                    1 -> ToolsTab(api)
+                    2 -> BrainTab(api)
+                    3 -> SttTab(api)
+                    4 -> TtsTab(api)
+                    5 -> DecisionTab(api)
+                    6 -> PipelineTab(api)
+                    7 -> SystemTab(api)
+                    else -> Column(Modifier.padding(16.dp)) {
+                        ConnectionCard(state, onRefresh = onRefresh, onUnpair = onUnpair)
+                    }
                 }
             }
         }

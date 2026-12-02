@@ -4,7 +4,12 @@ import java.io.IOException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
@@ -67,6 +72,20 @@ interface SettingsApi {
     suspend fun integrations(): IntegrationsResponse
 }
 
+/** The test lab: model tabs through /mobile/lab, tools through /mobile/tools. */
+interface LabApi {
+    suspend fun labHealth(): LabHealth
+    suspend fun labSystem(): SystemSnapshot
+    /** Streams the brain's events to [onEvent] until the run ends. */
+    suspend fun labBrain(request: BrainRequest, onEvent: (BrainEvent) -> Unit)
+    suspend fun labStt(wav: ByteArray, language: String? = "es"): SttResponse
+    suspend fun labTts(request: LabTtsRequest): LabTtsResponse
+    suspend fun labDecision(request: DecisionRequest): DecisionResponse
+    suspend fun labTools(): LabToolsResponse
+    /** A direct run, no brain; validation errors come back in the response, not as exceptions. */
+    suspend fun runTool(name: String, arguments: kotlinx.serialization.json.JsonObject): ToolRunResponse
+}
+
 /**
  * Client for the app's /mobile API. [baseUrl] already ends in /mobile.
  * Every call but [pair] sends the device token as a Bearer token.
@@ -75,7 +94,66 @@ class SkynetClient(
     private val baseUrl: String,
     private val token: String? = null,
     private val http: OkHttpClient = defaultHttp,
-) : SkynetApi, ChatApi, VoiceApi, SettingsApi {
+) : SkynetApi, ChatApi, VoiceApi, SettingsApi, LabApi {
+    override suspend fun labHealth(): LabHealth = json.decodeFromString(LabHealth.serializer(), get("/lab/health"))
+
+    override suspend fun labSystem(): SystemSnapshot = json.decodeFromString(SystemSnapshot.serializer(), get("/lab/system"))
+
+    override suspend fun labBrain(request: BrainRequest, onEvent: (BrainEvent) -> Unit) = withContext(Dispatchers.IO) {
+        val body = json.encodeToString(BrainRequest.serializer(), request).toRequestBody(JSON)
+        val call = request("/lab/brain").header("Accept", "text/event-stream").post(body).build()
+        val response = try {
+            http.newCall(call).execute()
+        } catch (e: IOException) {
+            throw SkynetUnreachableException(e)
+        }
+        response.use {
+            if (!it.isSuccessful) {
+                val error = runCatching { json.decodeFromString(ErrorBody.serializer(), it.body?.string().orEmpty()) }.getOrNull()
+                throw SkynetApiException(it.code, error?.error, error?.message)
+            }
+            val source = it.body?.source() ?: return@use
+            try {
+                while (true) {
+                    coroutineContext.ensureActive()
+                    val line = source.readUtf8Line() ?: break
+                    if (line.startsWith("data:")) parseBrainEvent(line.removePrefix("data:").trim())?.let(onEvent)
+                }
+            } catch (e: IOException) {
+                throw SkynetUnreachableException(e)
+            }
+        }
+    }
+
+    override suspend fun labStt(wav: ByteArray, language: String?): SttResponse {
+        val url = (baseUrl.trimEnd('/') + "/lab/stt").toHttpUrl().newBuilder()
+            .apply { language?.let { addQueryParameter("language", it) } }
+            .build()
+        val call = authorized(Request.Builder().url(url)).post(wav.toRequestBody(WAV)).build()
+        return json.decodeFromString(SttResponse.serializer(), execute(call))
+    }
+
+    override suspend fun labTts(request: LabTtsRequest): LabTtsResponse {
+        val body = json.encodeToString(LabTtsRequest.serializer(), request).toRequestBody(JSON)
+        return json.decodeFromString(LabTtsResponse.serializer(), post("/lab/tts", body))
+    }
+
+    override suspend fun labDecision(request: DecisionRequest): DecisionResponse {
+        val body = json.encodeToString(DecisionRequest.serializer(), request).toRequestBody(JSON)
+        return json.decodeFromString(DecisionResponse.serializer(), post("/lab/decision", body))
+    }
+
+    override suspend fun labTools(): LabToolsResponse = json.decodeFromString(LabToolsResponse.serializer(), get("/tools"))
+
+    override suspend fun runTool(name: String, arguments: kotlinx.serialization.json.JsonObject): ToolRunResponse {
+        val body = json.encodeToString(ToolRunRequest.serializer(), ToolRunRequest(arguments)).toRequestBody(JSON)
+        return try {
+            json.decodeFromString(ToolRunResponse.serializer(), post("/tools/$name", body))
+        } catch (e: SkynetApiException) {
+            if (e.status == 422 || e.status == 404) ToolRunResponse(name = name, error = e.error, message = e.message) else throw e
+        }
+    }
+
     override suspend fun googleAccounts(): GoogleAccountsResponse =
         json.decodeFromString(GoogleAccountsResponse.serializer(), get("/google/accounts"))
 
@@ -199,6 +277,19 @@ class SkynetClient(
     }
 
     companion object {
+        /** One `data:` line of the lab's brain stream; null for anything unknown. */
+        internal fun parseBrainEvent(data: String): BrainEvent? {
+            val obj = runCatching { json.parseToJsonElement(data).jsonObject }.getOrNull() ?: return null
+            val text = obj["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
+            return when (obj["type"]?.jsonPrimitive?.contentOrNull) {
+                "reasoning" -> BrainEvent.Reasoning(text)
+                "content" -> BrainEvent.Content(text)
+                "metrics" -> obj["metrics"]?.let { BrainEvent.Metrics(json.decodeFromJsonElement(BrainRunMetrics.serializer(), it)) }
+                "error" -> BrainEvent.Error(obj["message"]?.jsonPrimitive?.contentOrNull ?: "error")
+                else -> null
+            }
+        }
+
         private val JSON = "application/json".toMediaType()
         private val WAV = "audio/wav".toMediaType()
 
