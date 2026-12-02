@@ -8,6 +8,7 @@ use App\Models\User;
 use App\Reminders\EventCategory;
 use App\Reminders\ReminderPlanner;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -16,7 +17,7 @@ use InvalidArgumentException;
  * un mes antes") as a rule, then re-plans so upcoming events follow it.
  * Internal effect: it only changes Skynet's own schedule.
  */
-class ConfigurarAvisos implements DeclaresEffect, Tool
+class ConfigurarAvisos implements DeclaresEffect, HasExampleArguments, Tool
 {
     public function __construct(private readonly ReminderPlanner $planner) {}
 
@@ -44,6 +45,11 @@ class ConfigurarAvisos implements DeclaresEffect, Tool
     public function describe(array $args): string
     {
         return 'Cambiar los avisos de «'.(is_string($args['patron'] ?? null) ? $args['patron'] : '').'»';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['patron' => 'dentista', 'dias_antes' => [7, 1]];
     }
 
     public function schema(): array

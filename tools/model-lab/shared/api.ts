@@ -134,3 +134,40 @@ export interface DecisionResponse {
         inputTokens: number | null;
     };
 }
+
+/** What running a tool can affect (the app's approval-gate classes). */
+export type ToolEffect = 'read' | 'internal' | 'external';
+
+export interface ToolSchemaProperty {
+    type?: string;
+    description?: string;
+    enum?: unknown[];
+    items?: { type?: string };
+}
+
+/** One tool as the app's GET /tools lists it. */
+export interface ToolInfo {
+    name: string;
+    description: string;
+    schema: { type?: string; properties?: Record<string, ToolSchemaProperty>; required?: string[] };
+    effect: ToolEffect;
+    /** Sample arguments to pre-fill the Tools form; null when the tool takes none or needs an id from an earlier result. */
+    example?: Record<string, unknown> | null;
+}
+
+export interface ToolRunRequest {
+    name: string;
+    arguments: Record<string, unknown>;
+}
+
+/** The app's POST /tools/{name} answer (or its error body). */
+export interface ToolRunResult {
+    name?: string;
+    arguments?: Record<string, unknown>;
+    result?: unknown;
+    effect?: ToolEffect;
+    duration_ms?: number;
+    error?: string;
+    message?: string;
+    validation?: string[];
+}

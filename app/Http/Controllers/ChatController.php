@@ -36,7 +36,16 @@ class ChatController extends Controller
             'audio' => ['required_without:message', 'nullable', 'file', 'max:'.(int) config('voice.stt.max_upload_kb')],
             'language' => ['sometimes', 'nullable', 'string', 'max:8'],
             'session_id' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // Optional allow-list of tool names for this turn (the model lab's
+            // toggles). Omitted = every tool; [] = none. Multipart sends
+            // `tools[]=` (one blank entry) to mean none.
+            'tools' => ['sometimes', 'nullable', 'array'],
+            'tools.*' => ['nullable', 'string', 'max:100'],
         ]);
+
+        $enabledTools = is_array($validated['tools'] ?? null)
+            ? array_values(array_filter($validated['tools'], fn (mixed $name): bool => is_string($name) && $name !== ''))
+            : null;
 
         $audio = $request->file('audio');
         $transcript = null;
@@ -70,7 +79,7 @@ class ChatController extends Controller
         $message = $transcript ?? (string) $validated['message'];
 
         try {
-            $result = $orchestrator->handle($message, $validated['session_id'] ?? null);
+            $result = $orchestrator->handle($message, $validated['session_id'] ?? null, $enabledTools);
         } catch (BrainConnectionException $e) {
             return response()->json([
                 'error' => 'brain_unreachable',

@@ -7,6 +7,7 @@ use App\Services\Google\CalendarEventsWriter;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -15,7 +16,7 @@ use InvalidArgumentException;
  * Creates an event in Google Calendar. External effect: the approval gate
  * asks the owner first unless a pre-approval covers the call.
  */
-class CrearEvento implements DeclaresEffect, Tool
+class CrearEvento implements DeclaresEffect, HasExampleArguments, Tool
 {
     public function __construct(private readonly CalendarEventsWriter $writer) {}
 
@@ -29,6 +30,18 @@ class CrearEvento implements DeclaresEffect, Tool
         return 'Crea un evento en el Google Calendar del usuario. Úsala cuando pida apuntar, añadir o crear un evento o cita '
             .'("apúntame cena con Ana el viernes a las 21"). inicio y fin en hora local, formato YYYY-MM-DDTHH:MM, '
             .'o YYYY-MM-DD para un evento de todo el día. Necesita la aprobación del usuario: si devuelve pending_approval, pídesela.';
+    }
+
+    public function exampleArguments(): array
+    {
+        $start = CarbonImmutable::now((string) config('app.assistant_timezone'))->addDay()->setTime(21, 0);
+
+        return [
+            'titulo' => 'Prueba del laboratorio',
+            'inicio' => $start->format('Y-m-d\TH:i'),
+            'fin' => $start->addHour()->format('Y-m-d\TH:i'),
+            'descripcion' => 'Creado desde la pestaña Tools del model lab',
+        ];
     }
 
     public function schema(): array

@@ -2,9 +2,10 @@
 
 namespace App\Tools;
 
-use App\Services\MemoryService;
 use App\Approvals\Effect;
+use App\Services\MemoryService;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -15,7 +16,7 @@ use InvalidArgumentException;
  * memory-recording intent ("recordá que...", "remember that...") so the model
  * does not over-trigger it on ordinary conversation.
  */
-class RecordarPreferencia implements DeclaresEffect, Tool
+class RecordarPreferencia implements DeclaresEffect, HasExampleArguments, Tool
 {
     public function __construct(private readonly MemoryService $memory) {}
 
@@ -39,6 +40,11 @@ class RecordarPreferencia implements DeclaresEffect, Tool
     public function describe(array $args): string
     {
         return 'Recordar: '.(is_string($args['preferencia'] ?? null) ? $args['preferencia'] : '');
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['preferencia' => 'Prueba del laboratorio: prefiero respuestas cortas.'];
     }
 
     public function schema(): array

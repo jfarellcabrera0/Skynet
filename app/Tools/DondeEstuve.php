@@ -8,6 +8,7 @@ use App\Models\Place;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Visit;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -17,7 +18,7 @@ use InvalidArgumentException;
  * trips between two local dates, plus where the phone is now when the range
  * includes today.
  */
-class DondeEstuve implements Tool
+class DondeEstuve implements HasExampleArguments, Tool
 {
     public function name(): string
     {
@@ -29,6 +30,11 @@ class DondeEstuve implements Tool
         return 'Consulta dónde estuvo el usuario (lugares, horas de llegada y salida, trayectos) entre dos fechas, '
             .'y dónde está ahora si el rango incluye hoy. Úsala para "¿dónde estuve el martes?", '
             .'"¿cuánto tardé en llegar a la oficina?" o "¿dónde estoy?". Fechas en formato YYYY-MM-DD.';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['desde' => CarbonImmutable::now((string) config('app.assistant_timezone'))->subDay()->toDateString(), 'hasta' => CarbonImmutable::now((string) config('app.assistant_timezone'))->toDateString()];
     }
 
     public function schema(): array

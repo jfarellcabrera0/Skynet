@@ -4,7 +4,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { extname, join, normalize, resolve } from 'node:path';
-import { appChat, appHistory, appTts } from './app.ts';
+import { appChat, appHistory, appRunTool, appTools, appTts } from './app.ts';
 import { decide, synthesize, transcribe } from './audio.ts';
 import { brainChat } from './brain.ts';
 import { config } from './config.ts';
@@ -35,6 +35,8 @@ const routes: Record<string, Handler> = {
     'POST /api/app/chat': async (req, res) => appChat(req, res),
     'GET /api/app/history': async (_req, res, url) => appHistory(res, url),
     'POST /api/app/tts': async (req, res) => appTts(req, res),
+    'GET /api/app/tools': async (_req, res) => appTools(res),
+    'POST /api/app/tools/run': async (req, res) => appRunTool(req, res),
 };
 
 function serveStatic(res: ServerResponse, pathname: string): void {

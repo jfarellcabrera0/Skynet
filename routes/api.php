@@ -4,6 +4,8 @@ use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\OwntracksController;
 use App\Http\Controllers\PushFeedbackController;
+use App\Http\Controllers\ToolController;
+use App\Http\Middleware\LabRequestsOnly;
 use Illuminate\Support\Facades\Route;
 
 // Stateless sync JSON contract (Fase 0): transport layer only — swappable to
@@ -17,6 +19,18 @@ Route::post('/tts', [ChatController::class, 'speak'])
 
 Route::get('/chat/history', [ChatController::class, 'history'])
     ->name('chat.history');
+
+// Model lab: list the registered tools and run one directly (no brain).
+// External tools still go through the approval gate. JSON-only and local
+// hosts only, so a web page can't trigger tools (LabRequestsOnly).
+Route::middleware(LabRequestsOnly::class)->group(function () {
+    Route::get('/tools', [ToolController::class, 'index'])
+        ->name('tools.index');
+
+    Route::post('/tools/{name}', [ToolController::class, 'run'])
+        ->where('name', '[A-Za-z0-9_\-]+')
+        ->name('tools.run');
+});
 
 // Phone location from OwnTracks (HTTP mode, Basic auth). Exposed to the phone
 // on its own through `tailscale serve --set-path`, never the whole app.

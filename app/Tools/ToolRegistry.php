@@ -45,9 +45,19 @@ class ToolRegistry
         return array_values($this->tools);
     }
 
-    /** @return list<array{type:string,function:array<string,mixed>}> Ollama-format definitions. */
-    public function definitions(): array
+    /**
+     * Ollama-format definitions, optionally limited to the named tools (the
+     * lab's per-chat toggles). Unknown names in $only are ignored.
+     *
+     * @param  list<string>|null  $only
+     * @return list<array{type:string,function:array<string,mixed>}>
+     */
+    public function definitions(?array $only = null): array
     {
+        $tools = $only === null
+            ? $this->all()
+            : array_values(array_filter($this->all(), fn (Tool $tool): bool => in_array($tool->name(), $only, true)));
+
         return array_map(
             fn (Tool $tool): array => [
                 'type' => 'function',
@@ -57,7 +67,7 @@ class ToolRegistry
                     'parameters' => (object) $tool->schema(),
                 ],
             ],
-            $this->all(),
+            $tools,
         );
     }
 }

@@ -4,6 +4,7 @@ namespace App\Tools;
 
 use App\Services\BuscarNotas as BuscarNotasService;
 use App\Services\Notes\Vaults;
+use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -14,7 +15,7 @@ use InvalidArgumentException;
  * recall intent so the model does not over-trigger it on calendar/gmail/web/
  * memory conversation (D6).
  */
-class BuscarNotas implements Tool
+class BuscarNotas implements HasExampleArguments, Tool
 {
     public function __construct(private readonly BuscarNotasService $buscarNotas) {}
 
@@ -29,6 +30,11 @@ class BuscarNotas implements Tool
             .'Use ONLY when the user asks to find or recall something in their own notes / knowledge base '
             .'(e.g. "buscá en mis notas...", "look up my note about..."). '
             .'Do not use for calendar, email, web, or long-term preference memory recall.';
+    }
+
+    public function exampleArguments(): array
+    {
+        return ['tema' => 'Skynet'];
     }
 
     public function schema(): array
