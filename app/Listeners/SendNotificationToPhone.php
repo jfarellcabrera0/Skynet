@@ -42,11 +42,12 @@ class SendNotificationToPhone implements ShouldQueue
         $message = new PushMessage(
             title: $event->payload['title'],
             body: $event->payload['body'],
-            priority: $type === 'calendar_event' ? PushMessage::PRIORITY_HIGH : PushMessage::PRIORITY_DEFAULT,
+            priority: in_array($type, ['calendar_event', 'leave_alert'], true) ? PushMessage::PRIORITY_HIGH : PushMessage::PRIORITY_DEFAULT,
             tags: match ($type) {
                 'calendar_event' => ['calendar'],
                 'package_update' => ['package'],
                 'event_reminder' => ['bell'],
+                'leave_alert' => ['runner'],
                 default => [],
             },
         );

@@ -11,6 +11,7 @@ use App\Reminders\ModelEventClassifier;
 use App\Reminders\RuleBasedEventClassifier;
 use App\Services\Brain\ChatModel;
 use App\Services\Brain\LlamaServerChatClient;
+use App\Services\Geocoding\ForwardGeocoder;
 use App\Services\Geocoding\NominatimReverseGeocoder;
 use App\Services\Geocoding\NullReverseGeocoder;
 use App\Services\Geocoding\ReverseGeocoder;
@@ -54,8 +55,12 @@ use App\Tools\GuardarNota;
 use App\Tools\LeerCorreo;
 use App\Tools\ListarEventosCalendario;
 use App\Tools\NombrarLugar;
+use App\Tools\PlanificarRuta;
 use App\Tools\RecordarPreferencia;
 use App\Tools\ToolRegistry;
+use App\Transit\NullTripPlanner;
+use App\Transit\OtpTripPlanner;
+use App\Transit\TripPlanner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +93,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(NombrarLugar::class));
             $registry->register($this->app->make(CrearEvento::class));
             $registry->register($this->app->make(ConfirmarAccion::class));
+            $registry->register($this->app->make(PlanificarRuta::class));
 
             return $registry;
         });
@@ -158,6 +164,15 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ReverseGeocoder::class, fn (): ReverseGeocoder => (string) config('location.nominatim.base_url') !== ''
             ? $this->app->make(NominatimReverseGeocoder::class)
             : $this->app->make(NullReverseGeocoder::class));
+        $this->app->bind(ForwardGeocoder::class, fn (): ForwardGeocoder => (string) config('location.nominatim.base_url') !== ''
+            ? $this->app->make(NominatimReverseGeocoder::class)
+            : $this->app->make(NullReverseGeocoder::class));
+
+        // Transit seam: local OpenTripPlanner when configured; otherwise
+        // estimates come from learned trip times. Plain Laravel Http.
+        $this->app->bind(TripPlanner::class, fn (): TripPlanner => (string) config('transit.otp.base_url') !== ''
+            ? $this->app->make(OtpTripPlanner::class)
+            : $this->app->make(NullTripPlanner::class));
 
         // Push seam: self-hosted ntfy, or off. Plain Laravel Http, so Http::fake
         // works; tests bind FakePushChannel.

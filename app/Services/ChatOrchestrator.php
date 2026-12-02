@@ -79,13 +79,14 @@ class ChatOrchestrator
     {
         $maxIterations = (int) config('ollama.max_tool_iterations', 4);
 
-        // Approvals asked before this point can be decided in this turn.
-        $this->gate->beginTurn();
-
         $user = User::query()->first();
         $conversation = $user !== null
             ? $this->conversations->resolve($sessionId, $user->id)
             : null;
+
+        // Approvals asked before this point can be decided in this turn, on
+        // the strength of this (owner-typed) message only.
+        $this->gate->beginTurn($userMessage, $conversation !== null ? $conversation->session_id : $sessionId);
 
         $messages = [
             ['role' => 'system', 'content' => $this->buildSystemPrompt($userMessage)],

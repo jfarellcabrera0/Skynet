@@ -112,6 +112,36 @@ services:
     volumes:
       - skynet-nominatim-data:/var/lib/postgresql/16/main
 
+  # Local public transport routing (profile: transit): OpenTripPlanner 2 on
+  # the Catalonia OSM extract plus FGC, Rodalies, AMB (and TMB with a key)
+  # timetables. Download with scripts/transit/download-feeds.sh, build once
+  # with `docker compose --profile transit run --rm otp-build`, then serve.
+  # Set OTP_BASE_URL (http://otp:8080 from the app container).
+  otp-build:
+    profiles: [transit]
+    image: opentripplanner/opentripplanner:2.7.0
+    command: ["--build", "--save"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx6g
+    volumes:
+      - ./docker/transit/data:/var/opentripplanner
+      - ./docker/transit/build-config.json:/var/opentripplanner/build-config.json:ro
+      - ./docker/transit/router-config.json:/var/opentripplanner/router-config.json:ro
+
+  otp:
+    profiles: [transit]
+    image: opentripplanner/opentripplanner:2.7.0
+    container_name: skynet-otp
+    restart: unless-stopped
+    command: ["--load", "--serve"]
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx4g
+    ports:
+      - "127.0.0.1:${OTP_PORT:-8090}:8080"
+    volumes:
+      - ./docker/transit/data:/var/opentripplanner
+      - ./docker/transit/router-config.json:/var/opentripplanner/router-config.json:ro
+
 volumes:
   skynet-nominatim-data:
   skynet-ntfy-data:

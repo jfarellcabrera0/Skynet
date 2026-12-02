@@ -27,14 +27,34 @@ class ApprovalGate
 {
     private ?CarbonImmutable $turnStartedAt = null;
 
+    private ?string $userMessage = null;
+
+    private ?string $sessionId = null;
+
     // The registry is looked up lazily: it holds confirmar_accion, which
     // depends on this gate.
     public function __construct(private readonly PushChannel $push) {}
 
-    /** Marks the start of a chat turn: approvals asked earlier can be decided in it. */
-    public function beginTurn(): void
+    /**
+     * Marks the start of a chat turn. Approvals asked earlier can be decided
+     * in it, but only on the strength of what the owner typed: the raw user
+     * message of this turn, never text the model read from a tool.
+     */
+    public function beginTurn(?string $userMessage = null, ?string $sessionId = null): void
     {
         $this->turnStartedAt = CarbonImmutable::now();
+        $this->userMessage = $userMessage;
+        $this->sessionId = $sessionId;
+    }
+
+    public function userMessage(): ?string
+    {
+        return $this->userMessage;
+    }
+
+    public function sessionId(): ?string
+    {
+        return $this->sessionId;
     }
 
     public function turnStartedAt(): ?CarbonImmutable
@@ -80,6 +100,7 @@ class ApprovalGate
             'arguments' => $args,
             'summary' => mb_substr($summary, 0, 500),
             'token' => Str::random(48),
+            'session_id' => $this->sessionId,
             'status' => PendingAction::PENDING,
             'expires_at' => CarbonImmutable::now()->addMinutes((int) config('approvals.ttl_minutes', 120)),
         ]);

@@ -1,0 +1,6 @@
+{
+  "routingDefaults": {
+    "walkSpeed": 1.3,
+    "numItineraries": 3
+  }
+}

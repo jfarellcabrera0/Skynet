@@ -12,9 +12,14 @@ use InvalidArgumentException;
 /**
  * Records the owner's answer to an approval request made in an earlier turn.
  *
- * Only actions asked for before the current turn can be decided, so the
- * model can never approve an action in the same turn it proposed it: the
- * owner must have answered in a message of their own.
+ * The model's call alone is never the approval. An approval only counts
+ * when, in this turn:
+ *  - the action was asked for in an earlier turn of the same session;
+ *  - the owner's own message is a clear yes ("sí", "vale", "adelante"…),
+ *    so text the model read from an email or web page can't approve it;
+ *  - it is the latest pending action of the session, so a bare "sí" can't
+ *    approve an older request the owner isn't looking at.
+ * Rejecting is always allowed. The phone buttons are the other way to approve.
  */
 class ConfirmarAccion implements DeclaresEffect, Tool
 {
@@ -77,6 +82,51 @@ class ConfirmarAccion implements DeclaresEffect, Tool
                 'instrucciones' => 'Pregunta al usuario y espera su respuesta antes de confirmar.'];
         }
 
+        if ($action->status !== PendingAction::PENDING) {
+            return ['error' => 'ya_decidida', 'estado' => $action->status];
+        }
+
+        if ($args['aprobar'] && ! $this->ownerApproved($action)) {
+            return ['error' => 'aprobacion_no_valida',
+                'instrucciones' => 'No se ha aprobado. Pide al usuario que confirme con un "sí" claro a esta acción '
+                    .'(«'.$action->summary.'»), o que use el botón Aprobar de la notificación del móvil.'];
+        }
+
         return $this->gate->decide($action, $args['aprobar'], 'chat');
+    }
+
+    private function ownerApproved(PendingAction $action): bool
+    {
+        $session = $this->gate->sessionId();
+
+        if ($action->session_id !== null && $action->session_id !== $session) {
+            return false;
+        }
+
+        $latest = PendingAction::query()
+            ->where('user_id', $action->user_id)
+            ->where('status', PendingAction::PENDING)
+            ->when($action->session_id === null,
+                fn ($query) => $query->whereNull('session_id'),
+                fn ($query) => $query->where('session_id', $action->session_id))
+            ->orderByDesc('id')
+            ->value('id');
+
+        return $latest === $action->id && self::isAffirmative((string) $this->gate->userMessage());
+    }
+
+    /**
+     * A short, unambiguous yes typed by the owner.
+     */
+    public static function isAffirmative(string $message): bool
+    {
+        $text = mb_strtolower(trim(preg_replace('/[¡!¿?.,;:]+/u', ' ', $message) ?? ''));
+        $text = trim(preg_replace('/\s+/u', ' ', $text) ?? '');
+
+        if ($text === '' || mb_strlen($text) > 40 || preg_match('/\b(no|nada|espera|cancela)\b/u', $text) === 1) {
+            return false;
+        }
+
+        return preg_match('/^(s[ií]|vale|ok|okay|adelante|hazlo|confirmo|confirmado|de acuerdo|claro|perfecto|yes|dale|venga)(\b.*)?$/u', $text) === 1;
     }
 }
