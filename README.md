@@ -168,7 +168,7 @@ The Android apps (`android/`) reach Skynet under `/mobile` only, over Tailscale.
 3. Run `php artisan device:pair "My phone"` (add `--lab` for the test lab). Scan the QR code in the app within 10 minutes. The code works once. On a light terminal, add `--light`.
 4. `php artisan device:list` shows the paired phones. `php artisan device:revoke <id>` cuts one off at once.
 
-Only SHA-256 hashes of codes and tokens are stored. The mobile routes reuse the web app's controllers (`/mobile/chat`, `/mobile/chat/history`, `/mobile/tts`, and with `--lab`, `/mobile/tools`), so a turn from the phone is the same turn as one from the browser.
+Only SHA-256 hashes of codes and tokens are stored. The mobile routes reuse the web app's controllers (`/mobile/chat`, `/mobile/chat/history`, `/mobile/tts`, and with `--lab`, `/mobile/tools`), so a turn from the phone is the same turn as one from the browser. Hands-free mode sends short clips to `/mobile/voice/wake`. Whisper checks them for one of the `VOICE_WAKE_WORDS` (Whisper spells "Skynet" several ways), and the clip is not stored.
 
 ## Voice models
 

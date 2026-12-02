@@ -4,6 +4,7 @@ use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\MobileChatController;
 use App\Http\Controllers\MobileDeviceController;
+use App\Http\Controllers\MobileVoiceController;
 use App\Http\Controllers\OwntracksController;
 use App\Http\Controllers\PushFeedbackController;
 use App\Http\Controllers\ToolController;
@@ -70,6 +71,7 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/chat/history', [ChatController::class, 'history'])->name('chat.history');
         Route::get('/chat/sessions', [MobileChatController::class, 'sessions'])->name('chat.sessions');
         Route::post('/tts', [ChatController::class, 'speak'])->name('tts.speak');
+        Route::post('/voice/wake', [MobileVoiceController::class, 'wake'])->name('voice.wake');
     });
 
     Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_LAB)->group(function () {

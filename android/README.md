@@ -19,6 +19,14 @@ php artisan device:pair "Pixel" --lab    # test lab (it can also chat)
 
 Open the app and scan the code, or paste the `skynet://pair?…` link. The token is kept encrypted on the phone and the apps opt out of Android backups. Unpairing in the app revokes the token on the PC as well.
 
+## Voice
+
+- **Push-to-talk:** hold the mic button. The app records 16 kHz WAV and sends it to `/mobile/chat`; the PC's Whisper transcribes it and runs the turn.
+- **Replies aloud:** the PC's TTS (`/mobile/tts`) speaks them. You can turn this off or change the speed under Ajustes → Voz.
+- **Hands-free** (the ear icon in Chat): a microphone foreground service listens with an energy-based voice detector (`SpeechSegmenter`). Each short clip of speech goes to `/mobile/voice/wake`, where the PC's Whisper checks it for the wake word (`VOICE_WAKE_WORDS`). "Oye Skynet, ¿qué tengo mañana?" runs at once. "Oye Skynet" on its own gets a beep, and then the app records the command. The mic is off while Skynet thinks and speaks.
+
+No model runs on the phone, and audio only ever goes to your PC.
+
 ## Build
 
 You need JDK 17+ and the Android SDK (`ANDROID_HOME`, or `local.properties` with `sdk.dir`).

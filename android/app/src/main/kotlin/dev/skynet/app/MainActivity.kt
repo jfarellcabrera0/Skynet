@@ -1,6 +1,24 @@
 package dev.skynet.app
 
 import android.os.Bundle
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.filled.Hearing
+import androidx.compose.material.icons.outlined.Hearing
+import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import dev.skynet.core.net.SkynetClient
+import dev.skynet.core.voice.HandsFree
+import dev.skynet.core.voice.PushToTalkButton
+import dev.skynet.core.voice.Speaker
+import dev.skynet.core.voice.VoiceBus
+import dev.skynet.core.voice.VoicePrefs
+import dev.skynet.core.voice.VoiceSettingsCard
+import kotlinx.coroutines.flow.collectLatest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -79,18 +97,68 @@ private fun ChatTab(session: SessionState.Paired, onRevoked: () -> Unit, modifie
         factory = ChatViewModel.factory(context, session.credentials),
     )
     val state by chat.state.collectAsStateWithLifecycle()
+    val handsFree by VoiceBus.state.collectAsStateWithLifecycle()
+    val client = remember(session.credentials) { SkynetClient(session.credentials.baseUrl, session.credentials.token) }
+    val speaker = remember(context) { Speaker(context) }
+    val askPermissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted ->
+        if (granted[Manifest.permission.RECORD_AUDIO] == true) VoiceService.start(context)
+    }
 
     LaunchedEffect(chat) {
         chat.errors.collect { if (it == ChatError.Revoked) onRevoked() }
     }
+    // Hands-free turns happen in the service; show them here too.
+    LaunchedEffect(chat) {
+        VoiceBus.turns.collect { sessionId -> if (sessionId == chat.state.value.sessionId) chat.loadHistory() else chat.refreshSessions() }
+    }
+    // Read typed and push-to-talk replies aloud (hands-free speaks its own).
+    LaunchedEffect(chat) {
+        chat.replies.collectLatest { reply ->
+            val settings = VoicePrefs.get(context).settings.value
+            if (settings.speakReplies && VoiceBus.state.value == HandsFree.Off) {
+                runCatching { speaker.play(client.tts(reply), settings.speed) }
+            }
+        }
+    }
+    DisposableEffect(speaker) { onDispose { speaker.stop() } }
 
     ChatScreen(
         state = state,
-        onSend = { chat.send(it) },
+        onSend = { speaker.stop(); chat.send(it) },
         onNewSession = chat::newSession,
         onOpenSession = chat::openSession,
         onRetryHistory = chat::loadHistory,
         modifier = modifier,
+        statusLine = if (handsFree != HandsFree.Off) stringResource(VoiceService.handsFreeLabel(handsFree)) else null,
+        topActions = {
+            val on = handsFree != HandsFree.Off
+            IconToggleButton(
+                checked = on,
+                onCheckedChange = { enable ->
+                    if (!enable) {
+                        VoiceService.stop(context)
+                    } else {
+                        val needed = buildList {
+                            add(Manifest.permission.RECORD_AUDIO)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                        askPermissions.launch(needed.toTypedArray())
+                    }
+                },
+            ) {
+                Icon(
+                    if (on) Icons.Filled.Hearing else Icons.Outlined.Hearing,
+                    contentDescription = stringResource(R.string.hands_free_toggle),
+                    tint = if (on) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                )
+            }
+        },
+        inputExtras = {
+            PushToTalkButton(
+                enabled = !state.sending && handsFree == HandsFree.Off,
+                onRecorded = { wav -> speaker.stop(); chat.sendAudio(wav) },
+            )
+        },
     )
 }
 
@@ -123,6 +191,7 @@ private fun Home(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: ()
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 ConnectionCard(state, onRefresh = onRefresh, onUnpair = onUnpair)
+                VoiceSettingsCard()
                 Text(stringResource(R.string.settings_tools_coming), style = MaterialTheme.typography.bodyMedium)
             }
         }

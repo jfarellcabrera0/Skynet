@@ -45,4 +45,10 @@
     <string name="link_open_title">¿Abrir este enlace?</string>
     <string name="link_blocked_title">Enlace bloqueado: solo se abren enlaces web (http/https)</string>
     <string name="link_open">Abrir</string>
+    <string name="voice_hold_to_talk">Mantén pulsado para hablar</string>
+    <string name="voice_settings_title">Voz</string>
+    <string name="voice_speak_replies">Leer las respuestas en voz alta</string>
+    <string name="voice_wake_beep">Pitido tras «Oye Skynet»</string>
+    <string name="voice_speed">Velocidad de la voz: %1$.1f×</string>
+    <string name="voice_privacy_note">La voz se transcribe y se sintetiza en tu PC. En modo manos libres, el móvil solo envía al PC los fragmentos en los que oye hablar, para comprobar si dices «Skynet».</string>
 </resources>
