@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Services\Ollama\OllamaClient;
+use App\Services\Brain\ChatModel;
 
 /**
  * Focused single-purpose LLM extraction (design D5): turns an Amazon email
- * body into the four tracking fields via ONE local OllamaClient call.
+ * body into the four tracking fields via ONE local brain (ChatModel) call.
  *
  * Model output drifts JSON, so decoding walks a tolerant ladder:
  * raw json_decode -> fenced ```json strip -> first {...} block. Each candidate
@@ -24,7 +24,7 @@ class AmazonTrackingExtractor
         EMAIL:
         TXT;
 
-    public function __construct(private readonly OllamaClient $client) {}
+    public function __construct(private readonly ChatModel $client) {}
 
     /**
      * @return array{carrier: string|null, tracking_number: string|null, product_name: string|null, status: string|null}|null

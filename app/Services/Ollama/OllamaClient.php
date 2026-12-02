@@ -2,6 +2,7 @@
 
 namespace App\Services\Ollama;
 
+use App\Services\Brain\ChatModel;
 use Illuminate\Http\Client\ConnectionException as HttpClientConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -12,7 +13,7 @@ use Illuminate\Support\Facades\Http;
  * assistant message. Typed exception on connect-timeout / 5xx — never a
  * silent fallback.
  */
-class OllamaClient
+class OllamaClient implements ChatModel
 {
     /**
      * @param  array<int, array{role:string,content:string}>  $messages

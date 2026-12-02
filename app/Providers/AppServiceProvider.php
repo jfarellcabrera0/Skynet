@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use App\Services\Brain\ChatModel;
+use App\Services\Brain\LlamaServerChatClient;
 use App\Services\Gmail\ApiclientGmailMessagesReader;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\ApiclientCalendarEventsReader;
@@ -9,6 +11,7 @@ use App\Services\Google\ApiclientGoogleOAuthClient;
 use App\Services\Google\CalendarEventsReader;
 use App\Services\Google\GoogleOAuthClient;
 use App\Services\Ollama\EmbeddingProvider;
+use App\Services\Ollama\OllamaClient;
 use App\Services\Ollama\OllamaEmbedClient;
 use App\Services\Opencode\HttpOpencodeStatusReader;
 use App\Services\Opencode\OpencodeStatusReader;
@@ -58,6 +61,13 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(ConsultarEstadoOpencode::class));
 
             return $registry;
+        });
+
+        // Brain seam: llama-server (docker/models, via the loopback gateway) or
+        // Ollama. Both use Laravel Http, so Http::fake intercepts either.
+        $this->app->bind(ChatModel::class, fn (): ChatModel => match (config('brain.driver')) {
+            'ollama' => $this->app->make(OllamaClient::class),
+            default => $this->app->make(LlamaServerChatClient::class),
         });
 
         // Vendor seam: tests bind fakes here (Http::fake cannot intercept
