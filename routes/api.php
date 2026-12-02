@@ -4,6 +4,7 @@ use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
 use App\Http\Controllers\MobileChatController;
 use App\Http\Controllers\MobileDeviceController;
+use App\Http\Controllers\MobileGoogleController;
 use App\Http\Controllers\MobileVoiceController;
 use App\Http\Controllers\OwntracksController;
 use App\Http\Controllers\PushFeedbackController;
@@ -64,6 +65,15 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         ->middleware('throttle:10,1')
         ->name('pair');
 
+    // The phone's browser runs the Google consent: the one-time link from
+    // /google/link is the credential, then Google returns to the callback.
+    Route::middleware('throttle:20,1')->group(function () {
+        Route::get('/google/start/{link}', [MobileGoogleController::class, 'start'])
+            ->where('link', '[A-Za-z0-9]{48}')
+            ->name('google.start');
+        Route::get('/google/callback', [MobileGoogleController::class, 'callback'])->name('google.callback');
+    });
+
     Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_CHAT)->group(function () {
         Route::get('/me', [MobileDeviceController::class, 'me'])->name('me');
         Route::delete('/me', [MobileDeviceController::class, 'revoke'])->name('revoke');
@@ -72,6 +82,13 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::get('/chat/sessions', [MobileChatController::class, 'sessions'])->name('chat.sessions');
         Route::post('/tts', [ChatController::class, 'speak'])->name('tts.speak');
         Route::post('/voice/wake', [MobileVoiceController::class, 'wake'])->name('voice.wake');
+
+        // Google accounts (Ajustes > Cuentas de Google).
+        Route::post('/google/link', [MobileGoogleController::class, 'link'])->name('google.link');
+        Route::get('/google/accounts', [MobileGoogleController::class, 'accounts'])->name('google.accounts');
+        Route::post('/google/accounts/{account}/sync', [MobileGoogleController::class, 'sync'])->name('google.sync');
+        Route::delete('/google/accounts/{account}', [MobileGoogleController::class, 'disconnect'])->name('google.disconnect');
+        Route::patch('/google/calendars/{calendar}', [MobileGoogleController::class, 'select'])->name('google.select');
     });
 
     Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_LAB)->group(function () {

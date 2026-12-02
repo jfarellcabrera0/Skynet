@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\GoogleToken;
 use App\Models\User;
+use App\Services\Google\GoogleAccounts;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleOAuthClient;
 use Illuminate\Http\RedirectResponse;
@@ -25,7 +26,10 @@ class GoogleOAuthController extends Controller
 {
     private const SESSION_STATE_KEY = 'google_oauth_state';
 
-    public function __construct(private readonly GoogleOAuthClient $oauth) {}
+    public function __construct(
+        private readonly GoogleOAuthClient $oauth,
+        private readonly GoogleAccounts $accounts,
+    ) {}
 
     /**
      * Send the browser to Google consent (offline access, forced consent).
@@ -61,24 +65,16 @@ class GoogleOAuthController extends Controller
             return $this->fail($request, 'exchange_failed');
         }
 
-        $user = null;
-
-        DB::transaction(function () use ($payload, &$user): void {
+        $user = DB::transaction(function () use ($payload): User {
             // D2: first user wins; create the single owner row when none exists.
             $user = User::query()->first() ?? User::create([
                 'name' => 'Owner',
                 'email' => 'owner@localhost',
             ]);
 
-            GoogleToken::updateOrCreate(
-                ['user_id' => $user->id],
-                [
-                    'access_token' => $payload['access_token'],
-                    'refresh_token' => $payload['refresh_token'] ?? $this->existingRefreshToken($user->id),
-                    'expires_at' => now()->addSeconds($payload['expires_in']),
-                    'scopes' => array_values(array_filter(explode(' ', $payload['scope'] ?? ''))),
-                ],
-            );
+            $this->accounts->link($user, $payload);
+
+            return $user;
         });
 
         // Realtime channel auth (Fase 5, Design open question): Laravel resolves
@@ -86,9 +82,7 @@ class GoogleOAuthController extends Controller
         // closure runs, so /broadcasting/auth needs an authenticated session.
         // Single-tenant "first user wins" → auto-login the owner right after the
         // OAuth callback (least-invasive: one line, no custom guard/middleware).
-        if ($user !== null) {
-            Auth::login($user);
-        }
+        Auth::login($user);
 
         return redirect()->route('connect');
     }
@@ -98,7 +92,7 @@ class GoogleOAuthController extends Controller
      */
     public function status(Request $request): Response
     {
-        $token = GoogleToken::query()->first();
+        $token = GoogleToken::primary();
 
         return Inertia::render('Connect', [
             'status' => match (true) {
@@ -111,14 +105,6 @@ class GoogleOAuthController extends Controller
             'expiresAt' => $token?->expires_at?->toIso8601String(),
             'googleError' => $request->session()->get('google_error'),
         ]);
-    }
-
-    /**
-     * Idempotent reconnect: keep the stored refresh_token when Google omits it.
-     */
-    private function existingRefreshToken(int $userId): ?string
-    {
-        return GoogleToken::query()->where('user_id', $userId)->value('refresh_token');
     }
 
     /**

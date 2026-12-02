@@ -43,24 +43,33 @@ class ApiclientGoogleOAuthClient implements GoogleOAuthClient
     /**
      * access_type=offline + prompt=consent guarantee refresh-token issuance.
      */
-    public function authorizationUrl(string $state): string
+    public function authorizationUrl(string $state, ?string $redirectUri = null): string
     {
+        if ($redirectUri !== null) {
+            $this->client->setRedirectUri($redirectUri);
+        }
+
         // Setters rather than createAuthUrl params: passing 'prompt' there
-        // collides with the client's internal approval_prompt.
+        // collides with the client's internal approval_prompt. The phone's
+        // flow adds accounts, so it also lets the owner pick which one.
         $this->client->setAccessType('offline');
-        $this->client->setPrompt('consent');
+        $this->client->setPrompt($redirectUri !== null ? 'consent select_account' : 'consent');
         $this->client->setState($state);
 
         return $this->client->createAuthUrl(self::SCOPES);
     }
 
     /**
-     * @return array{access_token: string, refresh_token?: string, expires_in: int, scope?: string}
+     * @return array{access_token: string, refresh_token?: string, expires_in: int, scope?: string, id_token?: string}
      *
      * @throws GoogleApiException
      */
-    public function exchangeCode(string $code): array
+    public function exchangeCode(string $code, ?string $redirectUri = null): array
     {
+        if ($redirectUri !== null) {
+            $this->client->setRedirectUri($redirectUri);
+        }
+
         try {
             $token = $this->client->fetchAccessTokenWithAuthCode($code);
         } catch (Throwable $e) {
@@ -99,7 +108,7 @@ class ApiclientGoogleOAuthClient implements GoogleOAuthClient
 
     /**
      * @param  mixed  $token
-     * @return array{access_token: string, refresh_token?: string, expires_in: int, scope?: string}
+     * @return array{access_token: string, refresh_token?: string, expires_in: int, scope?: string, id_token?: string}
      *
      * @throws GoogleApiException when Google returns an error payload instead of tokens
      */
@@ -111,7 +120,7 @@ class ApiclientGoogleOAuthClient implements GoogleOAuthClient
             throw new GoogleApiException('Google OAuth payload error: '.$reason);
         }
 
-        /** @var array{access_token: string, refresh_token?: string, expires_in: int, scope?: string} $token */
+        /** @var array{access_token: string, refresh_token?: string, expires_in: int, scope?: string, id_token?: string} $token */
 
         return $token;
     }

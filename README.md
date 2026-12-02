@@ -166,7 +166,8 @@ The Android apps (`android/`) reach Skynet under `/mobile` only, over Tailscale.
 1. Expose **only that path** to your tailnet: `tailscale serve --bg --https=8446 --set-path=/mobile http://127.0.0.1:8010/mobile` (use your `APP_PORT`). Run it from PowerShell, because Git Bash rewrites the path.
 2. Set `MOBILE_PUBLIC_URL=https://<your-pc>.<tailnet>.ts.net:8446` in `.env`.
 3. Run `php artisan device:pair "My phone"` (add `--lab` for the test lab). Scan the QR code in the app within 10 minutes. The code works once. On a light terminal, add `--light`.
-4. `php artisan device:list` shows the paired phones. `php artisan device:revoke <id>` cuts one off at once.
+4. To add Google accounts from the phone (Ajustes → Cuentas de Google), add `https://<your-pc>.<tailnet>.ts.net:8446/mobile/google/callback` as an authorized redirect URI on your OAuth client in the Google Cloud console (the app shows the exact address). The first account is the primary one: Gmail and `crear_evento` use it. Extra accounts only add calendars, and you choose which calendars Skynet reads for each account.
+5. `php artisan device:list` shows the paired phones. `php artisan device:revoke <id>` cuts one off at once.
 
 Only SHA-256 hashes of codes and tokens are stored. The mobile routes reuse the web app's controllers (`/mobile/chat`, `/mobile/chat/history`, `/mobile/tts`, and with `--lab`, `/mobile/tools`), so a turn from the phone is the same turn as one from the browser. Hands-free mode sends short clips to `/mobile/voice/wake`. Whisper checks them for one of the `VOICE_WAKE_WORDS` (Whisper spells "Skynet" several ways), and the clip is not stored.
 

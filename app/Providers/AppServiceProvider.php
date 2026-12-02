@@ -23,9 +23,11 @@ use App\Services\Gmail\ApiclientGmailMessagesReader;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\ApiclientCalendarEventsReader;
 use App\Services\Google\ApiclientCalendarEventsWriter;
+use App\Services\Google\ApiclientCalendarListReader;
 use App\Services\Google\ApiclientGoogleOAuthClient;
 use App\Services\Google\CalendarEventsReader;
 use App\Services\Google\CalendarEventsWriter;
+use App\Services\Google\CalendarListReader;
 use App\Services\Google\GoogleOAuthClient;
 use App\Services\Ollama\EmbeddingProvider;
 use App\Services\Ollama\OllamaClient;
@@ -147,6 +149,8 @@ class AppServiceProvider extends ServiceProvider
 
         // Vendor seam: tests bind fakes here (apiclient Guzzle bypasses Http::fake).
         $this->app->bind(CalendarEventsReader::class, ApiclientCalendarEventsReader::class);
+        // Calendar list per Google account (the phone picks which ones Skynet reads).
+        $this->app->bind(CalendarListReader::class, ApiclientCalendarListReader::class);
         $this->app->bind(GmailMessagesReader::class, ApiclientGmailMessagesReader::class);
         $this->app->bind(CalendarEventsWriter::class, ApiclientCalendarEventsWriter::class);
 
