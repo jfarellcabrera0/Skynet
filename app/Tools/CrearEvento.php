@@ -8,6 +8,7 @@ use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
 use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use Carbon\CarbonImmutable;
 use InvalidArgumentException;
@@ -16,13 +17,19 @@ use InvalidArgumentException;
  * Creates an event in Google Calendar. External effect: the approval gate
  * asks the owner first unless a pre-approval covers the call.
  */
-class CrearEvento implements DeclaresEffect, HasExampleArguments, Tool
+class CrearEvento implements DeclaresEffect, HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly CalendarEventsWriter $writer) {}
 
     public function name(): string
     {
         return 'crear_evento';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['agenda.crear'];
     }
 
     public function description(): string

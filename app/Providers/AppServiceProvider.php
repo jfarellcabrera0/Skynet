@@ -11,6 +11,8 @@ use App\Observations\Collectors\GmailCollector;
 use App\Reminders\EventClassifier;
 use App\Reminders\ModelEventClassifier;
 use App\Reminders\RuleBasedEventClassifier;
+use App\Routing\DecisionEngine;
+use App\Routing\HttpLayaDecisionEngine;
 use App\Services\Brain\ChatModel;
 use App\Services\Brain\LlamaServerChatClient;
 use App\Services\Geocoding\ForwardGeocoder;
@@ -165,6 +167,11 @@ class AppServiceProvider extends ServiceProvider
         // OpenCode seam: local http via Laravel Http -> Http::fake intercepts
         // directly, so tests bind fakes here (no apiclient Guzzle bypass).
         $this->app->bind(OpencodeStatusReader::class, HttpOpencodeStatusReader::class);
+
+        // Decision seam: Laya (laya-serve in docker/models, via the loopback
+        // gateway) picks the tools for each turn. Plain Laravel Http; tests
+        // bind FakeDecisionEngine.
+        $this->app->bind(DecisionEngine::class, HttpLayaDecisionEngine::class);
 
         // Speech seams: whisper.cpp STT and llama-server TTS in docker/models,
         // via the loopback gateway. Plain Laravel Http, so Http::fake works;

@@ -7,6 +7,7 @@ use App\Approvals\Effect;
 use App\Models\Workflow;
 use App\Tools\Contracts\DeclaresEffect;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use App\Tools\ToolRegistry;
 use Carbon\CarbonImmutable;
@@ -20,13 +21,19 @@ use InvalidArgumentException;
  * asks once for the whole workflow when any step is external; the steps
  * then run directly. A step whose tool is gone marks the workflow broken.
  */
-class WorkflowTool implements DeclaresEffect, HasExampleArguments, Tool
+class WorkflowTool implements DeclaresEffect, HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly Workflow $workflow) {}
 
     public function name(): string
     {
         return $this->workflow->toolName();
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['flujo.'.$this->name()];
     }
 
     public function description(): string

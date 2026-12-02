@@ -6,6 +6,7 @@ use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -15,7 +16,7 @@ use InvalidArgumentException;
  * rewritten (D3): wrapping in quotes would break from:/newer_than: operators,
  * and the API call is read-only so there is no injection write-vector.
  */
-class BuscarCorreos implements HasExampleArguments, Tool
+class BuscarCorreos implements HasExampleArguments, Routable, Tool
 {
     public const DEFAULT_MAX_RESULTS = 10;
 
@@ -29,6 +30,12 @@ class BuscarCorreos implements HasExampleArguments, Tool
     public function name(): string
     {
         return 'buscar_correos';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['correo.leer', 'correo.pedidos'];
     }
 
     public function description(): string

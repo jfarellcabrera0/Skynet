@@ -39,13 +39,14 @@ class ConversationService
     }
 
     /**
-     * The full thread for a conversation, oldest to newest.
+     * The full thread for a conversation, oldest to newest. `route` holds the
+     * routing-tree leaves of assistant turns (ToolRouter follow-ups).
      *
-     * @return list<array{role: string, content: string, tool_trace: array<int, mixed>|null}>
+     * @return list<array{role: string, content: string, tool_trace: array<int, mixed>|null, route: list<string>|null}>
      */
     public function history(Conversation $conversation): array
     {
-        return $conversation->messages()
+        return array_values($conversation->messages()
             ->orderBy('created_at')
             ->orderBy('id')
             ->get()
@@ -53,8 +54,9 @@ class ConversationService
                 'role' => $message->role,
                 'content' => $message->content,
                 'tool_trace' => $message->tool_trace,
+                'route' => $message->route,
             ])
-            ->all();
+            ->all());
     }
 
     /**
@@ -88,13 +90,15 @@ class ConversationService
      * Append a message to a conversation.
      *
      * @param  array<int, mixed>|null  $trace
+     * @param  list<string>|null  $route  routing-tree leaves (assistant turns)
      */
-    public function append(Conversation $conversation, string $role, string $content, ?array $trace = null): void
+    public function append(Conversation $conversation, string $role, string $content, ?array $trace = null, ?array $route = null): void
     {
         $conversation->messages()->create([
             'role' => $role,
             'content' => $content,
             'tool_trace' => $trace,
+            'route' => $route,
         ]);
     }
 }

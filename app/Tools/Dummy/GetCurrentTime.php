@@ -2,13 +2,20 @@
 
 namespace App\Tools\Dummy;
 
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 
-class GetCurrentTime implements Tool
+class GetCurrentTime implements Routable, Tool
 {
     public function name(): string
     {
         return 'get_current_time';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['dev.hora'];
     }
 
     public function description(): string

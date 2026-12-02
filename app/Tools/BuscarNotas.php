@@ -5,6 +5,7 @@ namespace App\Tools;
 use App\Services\BuscarNotas as BuscarNotasService;
 use App\Services\Notes\Vaults;
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
@@ -15,13 +16,19 @@ use InvalidArgumentException;
  * recall intent so the model does not over-trigger it on calendar/gmail/web/
  * memory conversation (D6).
  */
-class BuscarNotas implements HasExampleArguments, Tool
+class BuscarNotas implements HasExampleArguments, Routable, Tool
 {
     public function __construct(private readonly BuscarNotasService $buscarNotas) {}
 
     public function name(): string
     {
         return 'buscar_notas';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['conocimiento.notas'];
     }
 
     public function description(): string

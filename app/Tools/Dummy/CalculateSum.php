@@ -3,13 +3,20 @@
 namespace App\Tools\Dummy;
 
 use App\Tools\Contracts\HasExampleArguments;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 
-class CalculateSum implements HasExampleArguments, Tool
+class CalculateSum implements HasExampleArguments, Routable, Tool
 {
     public function name(): string
     {
         return 'calculate_sum';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['dev.suma'];
     }
 
     public function description(): string

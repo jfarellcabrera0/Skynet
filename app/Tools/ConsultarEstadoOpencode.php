@@ -4,6 +4,7 @@ namespace App\Tools;
 
 use App\Services\Opencode\Exceptions\OpencodeConnectionException;
 use App\Services\Opencode\OpencodeStatusReader;
+use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 
 /**
@@ -12,13 +13,19 @@ use App\Tools\Contracts\Tool;
  * A down or non-2xx server translates to a structured 'opencode_unavailable'
  * so the conversation never breaks (R-5).
  */
-final class ConsultarEstadoOpencode implements Tool
+final class ConsultarEstadoOpencode implements Routable, Tool
 {
     public function __construct(private readonly OpencodeStatusReader $reader) {}
 
     public function name(): string
     {
         return 'consultar_estado_opencode';
+    }
+
+    /** Routing tree position (config/routing.php, docs/tool-routing.md). */
+    public function routes(): array
+    {
+        return ['sistema'];
     }
 
     public function description(): string
