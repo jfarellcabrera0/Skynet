@@ -27,4 +27,22 @@
     <string name="connection_unpair">Desemparejar</string>
     <string name="connection_unpair_confirm">¿Desemparejar este móvil? Tendrás que volver a escanear un código desde el PC.</string>
     <string name="cancel">Cancelar</string>
+    <string name="chat_title">Skynet</string>
+    <string name="chat_threads">Conversaciones</string>
+    <string name="chat_new_thread">Nueva conversación</string>
+    <string name="chat_empty">Escribe o mantén pulsado el micrófono para hablar con Skynet.</string>
+    <string name="chat_placeholder">Mensaje</string>
+    <string name="chat_send">Enviar</string>
+    <string name="chat_thinking">Pensando…</string>
+    <string name="chat_retry">Reintentar</string>
+    <string name="chat_tool_arguments">Argumentos</string>
+    <string name="chat_tool_result">Resultado</string>
+    <string name="chat_error_unreachable">No se puede contactar con el PC. Comprueba Tailscale.</string>
+    <string name="chat_error_brain">El modelo del PC no responde. ¿Está arrancado docker/models?</string>
+    <string name="chat_error_stt">La transcripción del PC no responde.</string>
+    <string name="chat_error_no_speech">No se ha entendido nada en el audio.</string>
+    <string name="chat_error_steps">Skynet ha dado demasiadas vueltas con las herramientas. Prueba a reformular.</string>
+    <string name="link_open_title">¿Abrir este enlace?</string>
+    <string name="link_blocked_title">Enlace bloqueado: solo se abren enlaces web (http/https)</string>
+    <string name="link_open">Abrir</string>
 </resources>

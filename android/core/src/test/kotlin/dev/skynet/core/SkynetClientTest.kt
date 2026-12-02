@@ -63,6 +63,38 @@ class SkynetClientTest {
     }
 
     @Test
+    fun `sends a spoken turn as multipart WAV with the thread`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"reply":"Hola","session_id":"phone-1","input":"audio","transcript":"hola"}"""))
+
+        val response = SkynetClient(base(), token = "t").chatAudio(byteArrayOf(1, 2, 3), "phone-1", tools = emptyList())
+
+        val request = server.takeRequest()
+        val body = request.body.readUtf8()
+        assertEquals("/mobile/chat", request.path)
+        assertTrue(request.getHeader("Content-Type")!!.startsWith("multipart/form-data"))
+        assertTrue(body.contains("name=\"audio\"; filename=\"turn.wav\""))
+        assertTrue(body.contains("Content-Type: audio/wav"))
+        assertTrue(body.contains("name=\"session_id\"\r\nContent-Length: 7\r\n\r\nphone-1"))
+        // No tools: one blank tools[] entry, as the server expects.
+        assertTrue(body.contains("name=\"tools[]\"\r\nContent-Length: 0"))
+        assertEquals("hola", response.transcript)
+    }
+
+    @Test
+    fun `asks for a long history of one thread and omits null tools in text turns`() = runTest {
+        server.enqueue(MockResponse().setBody("""{"session_id":"phone-1","history":[{"role":"user","content":"Hola","tool_trace":null}]}"""))
+        server.enqueue(MockResponse().setBody("""{"reply":"Hola","tool_calls":[{"name":"consultar_agenda","arguments":{"dias":1},"result":{"eventos":[]},"duration_ms":12.5}]}"""))
+
+        val history = SkynetClient(base(), token = "t").history("phone-1", limit = 100)
+        val turn = SkynetClient(base(), token = "t").chat("Hola", "phone-1")
+
+        assertEquals("/mobile/chat/history?session_id=phone-1&limit=100", server.takeRequest().path)
+        assertEquals("""{"message":"Hola","session_id":"phone-1"}""", server.takeRequest().body.readUtf8())
+        assertEquals("Hola", history.history.single().content)
+        assertEquals(12.5, turn.toolCalls.single().durationMs!!, 0.0)
+    }
+
+    @Test
     fun `revokes with DELETE on me`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
 

@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,16 +20,20 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import dev.skynet.core.chat.ChatError
+import dev.skynet.core.chat.ChatScreen
+import dev.skynet.core.chat.ChatViewModel
 import dev.skynet.core.net.Scopes
 import dev.skynet.core.session.SessionState
 import dev.skynet.core.session.SessionViewModel
@@ -68,6 +71,30 @@ class MainActivity : ComponentActivity() {
 private enum class Tab { Chat, Settings }
 
 @Composable
+private fun ChatTab(session: SessionState.Paired, onRevoked: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    // Keyed by token: pairing again gives a fresh client.
+    val chat: ChatViewModel = viewModel(
+        key = "chat-" + session.credentials.token.hashCode(),
+        factory = ChatViewModel.factory(context, session.credentials),
+    )
+    val state by chat.state.collectAsStateWithLifecycle()
+
+    LaunchedEffect(chat) {
+        chat.errors.collect { if (it == ChatError.Revoked) onRevoked() }
+    }
+
+    ChatScreen(
+        state = state,
+        onSend = { chat.send(it) },
+        onNewSession = chat::newSession,
+        onOpenSession = chat::openSession,
+        onRetryHistory = chat::loadHistory,
+        modifier = modifier,
+    )
+}
+
+@Composable
 private fun Home(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Chat) }
 
@@ -90,9 +117,7 @@ private fun Home(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: ()
         },
     ) { padding ->
         when (tab) {
-            Tab.Chat -> Box(Modifier.fillMaxSize().padding(padding).padding(24.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.chat_coming), style = MaterialTheme.typography.bodyLarge)
-            }
+            Tab.Chat -> ChatTab(state, onRevoked = onRefresh, modifier = Modifier.padding(padding))
             Tab.Settings -> Column(
                 modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),

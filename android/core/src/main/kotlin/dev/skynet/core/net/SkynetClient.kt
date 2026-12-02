@@ -5,7 +5,9 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody
@@ -30,6 +32,22 @@ interface SkynetApi {
     suspend fun revoke()
 }
 
+/** Chat turns and threads; [SkynetClient] over HTTP, fakes in tests. */
+interface ChatApi {
+    /** One text turn. [tools] limits the tools offered (null = all of them). */
+    suspend fun chat(message: String, sessionId: String?, tools: List<String>? = null): ChatResponse
+
+    /** One spoken turn: the PC transcribes [wav] with Whisper, then runs the same turn. */
+    suspend fun chatAudio(wav: ByteArray, sessionId: String?, tools: List<String>? = null): ChatResponse
+
+    suspend fun history(sessionId: String?, limit: Int = 100): HistoryResponse
+
+    suspend fun sessions(): SessionsResponse
+
+    /** Speak [text] with the PC's TTS; returns the audio bytes (WAV). */
+    suspend fun tts(text: String): ByteArray
+}
+
 /**
  * Client for the app's /mobile API. [baseUrl] already ends in /mobile.
  * Every call but [pair] sends the device token as a Bearer token.
@@ -38,7 +56,40 @@ class SkynetClient(
     private val baseUrl: String,
     private val token: String? = null,
     private val http: OkHttpClient = defaultHttp,
-) : SkynetApi {
+) : SkynetApi, ChatApi {
+    override suspend fun chat(message: String, sessionId: String?, tools: List<String>?): ChatResponse {
+        val body = json.encodeToString(ChatRequest.serializer(), ChatRequest(message, sessionId, tools))
+        return json.decodeFromString(ChatResponse.serializer(), post("/chat", body.toRequestBody(JSON)))
+    }
+
+    override suspend fun chatAudio(wav: ByteArray, sessionId: String?, tools: List<String>?): ChatResponse {
+        val form = MultipartBody.Builder().setType(MultipartBody.FORM)
+            .addFormDataPart("audio", "turn.wav", wav.toRequestBody(WAV))
+            .apply {
+                sessionId?.let { addFormDataPart("session_id", it) }
+                // Multipart can't send an empty list; one blank entry means "no tools".
+                tools?.let { list -> if (list.isEmpty()) addFormDataPart("tools[]", "") else list.forEach { addFormDataPart("tools[]", it) } }
+            }
+            .build()
+        return json.decodeFromString(ChatResponse.serializer(), post("/chat", form))
+    }
+
+    override suspend fun history(sessionId: String?, limit: Int): HistoryResponse {
+        val url = (baseUrl.trimEnd('/') + "/chat/history").toHttpUrl().newBuilder()
+            .apply { sessionId?.let { addQueryParameter("session_id", it) } }
+            .addQueryParameter("limit", limit.toString())
+            .build()
+        return json.decodeFromString(HistoryResponse.serializer(), execute(authorized(Request.Builder().url(url)).get().build()))
+    }
+
+    override suspend fun sessions(): SessionsResponse =
+        json.decodeFromString(SessionsResponse.serializer(), get("/chat/sessions"))
+
+    override suspend fun tts(text: String): ByteArray {
+        val body = json.encodeToString(TtsRequest.serializer(), TtsRequest(text)).toRequestBody(JSON)
+        return executeBytes(request("/tts").post(body).build())
+    }
+
     override suspend fun pair(code: String, deviceName: String?): PairResponse {
         val body = json.encodeToString(PairRequest.serializer(), PairRequest(code, deviceName))
         return json.decodeFromString(PairResponse.serializer(), post("/pair", body.toRequestBody(JSON)))
@@ -58,12 +109,17 @@ class SkynetClient(
         execute(request(path).post(body).build())
 
     private fun request(path: String): Request.Builder =
-        Request.Builder()
-            .url(baseUrl.trimEnd('/') + path)
+        authorized(Request.Builder().url(baseUrl.trimEnd('/') + path))
+
+    private fun authorized(builder: Request.Builder): Request.Builder =
+        builder
             .header("Accept", "application/json")
             .apply { token?.let { header("Authorization", "Bearer $it") } }
 
-    private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
+    private suspend fun execute(request: Request): String =
+        executeBytes(request).decodeToString()
+
+    private suspend fun executeBytes(request: Request): ByteArray = withContext(Dispatchers.IO) {
         val response = try {
             http.newCall(request).execute()
         } catch (e: IOException) {
@@ -71,9 +127,13 @@ class SkynetClient(
         }
 
         response.use {
-            val body = it.body?.string().orEmpty()
+            val body = try {
+                it.body?.bytes() ?: ByteArray(0)
+            } catch (e: IOException) {
+                throw SkynetUnreachableException(e)
+            }
             if (!it.isSuccessful) {
-                val error = runCatching { json.decodeFromString(ErrorBody.serializer(), body) }.getOrNull()
+                val error = runCatching { json.decodeFromString(ErrorBody.serializer(), body.decodeToString()) }.getOrNull()
                 throw SkynetApiException(it.code, error?.error, error?.message)
             }
             body
@@ -82,6 +142,7 @@ class SkynetClient(
 
     companion object {
         private val JSON = "application/json".toMediaType()
+        private val WAV = "audio/wav".toMediaType()
 
         internal val json = Json {
             ignoreUnknownKeys = true

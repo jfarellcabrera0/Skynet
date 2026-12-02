@@ -132,7 +132,7 @@ class ChatController extends Controller
     }
 
     /**
-     * Read-only display history for a session (last 10, oldest→newest).
+     * Read-only display history for a session (last 10 by default, oldest→newest).
      *
      * Mirrors the POST /chat payload shape ({role, content, tool_trace}) so
      * the frontend can preload history on mount without sending a message. An
@@ -143,6 +143,8 @@ class ChatController extends Controller
     {
         $validated = $request->validate([
             'session_id' => ['sometimes', 'nullable', 'string', 'max:255'],
+            // The phone shows longer threads than the web's last 10.
+            'limit' => ['sometimes', 'integer', 'min:1', 'max:200'],
         ]);
 
         $user = User::query()->first();
@@ -152,7 +154,7 @@ class ChatController extends Controller
 
         return response()->json([
             'session_id' => $conversation?->session_id,
-            'history' => $conversation !== null ? $conversations->recent($conversation) : [],
+            'history' => $conversation !== null ? $conversations->recent($conversation, (int) ($validated['limit'] ?? 10)) : [],
         ]);
     }
 }
