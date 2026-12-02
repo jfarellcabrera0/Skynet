@@ -40,7 +40,7 @@ npx vitest run resources/js/lib/voice/__tests__/useVoiceChat.spec.ts
 - `php artisan ollama:gate` checks that the local Ollama supports native tool calling.
 - **`tests/Eval/Routing` runs against live Laya and is skipped unless `LAYA_EVAL=1`** (set `DECISION_URL`). `php artisan routing:try --raw "…"` routes one message and prints Laya's probabilities.
 - Tests leave routing off (`TOOL_ROUTING=false` in `phpunit.xml`). Routing tests turn it on and bind `Tests\Support\FakeDecisionEngine`.
-- Running tests inside the `skynet-app` container needs `docker exec -e DB_CONNECTION=sqlite skynet-app php artisan test`: the container's `DB_CONNECTION=mysql` overrides `phpunit.xml`.
+- Inside the `skynet-app` container, run tests with `docker exec skynet-app php artisan test`. `phpunit.xml` pins its settings with `<server force="true">`, so the container's environment (`DB_CONNECTION=mysql`, service URLs) can't leak into tests. Pin a new setting the same way: an `<env>` entry loses to a variable the process already has.
 
 ## Architecture
 
