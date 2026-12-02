@@ -65,6 +65,16 @@ class Planner
         }
 
         if ($repair === null && ($existing = $this->existing($objective)) !== null) {
+            if ($existing->status !== Workflow::ACTIVE) {
+                $repairs = app(WorkflowRepair::class);
+                $last = $repairs->lastFailure($existing);
+                $proposal = $last !== null ? $repairs->propose($existing, $last['failure'], $last['parameters'], $sessionId) : null;
+
+                if ($proposal !== null) {
+                    return $proposal;
+                }
+            }
+
             return [
                 'status' => 'flujo_existente',
                 'herramienta' => $existing->toolName(),
@@ -88,6 +98,7 @@ class Planner
         for ($attempt = 1; $attempt <= $attempts; $attempt++) {
             try {
                 $draft = self::normalise($this->ask($messages));
+                $draft['parametros'] = self::withValues($draft['parametros'], (array) ($repair['parameters'] ?? []));
             } catch (\RuntimeException $e) {
                 return ['error' => 'planificador_no_disponible', 'detalle' => mb_substr($e->getMessage(), 0, 200)];
             }
@@ -182,7 +193,10 @@ class Planner
      */
     private function existing(string $objective): ?Workflow
     {
-        $workflows = Workflow::query()->where('status', Workflow::ACTIVE)->orderByDesc('runs')->limit(6)->get();
+        // Workflows waiting for repair count too: asking for one again
+        // should fix it, not build a duplicate.
+        $workflows = Workflow::query()->whereIn('status', [Workflow::ACTIVE, Workflow::NEEDS_REPAIR, Workflow::BROKEN])
+            ->orderByDesc('runs')->limit(6)->get();
 
         if ($workflows->isEmpty()) {
             return null;
@@ -478,6 +492,25 @@ class Planner
         }
 
         return $steps;
+    }
+
+    /**
+     * For a repair, the values of the failed run replace the brain's
+     * examples, so the fix is rehearsed with what actually failed.
+     *
+     * @param  list<array{name: string, description: string, ejemplo: string}>  $params
+     * @param  array<string, mixed>  $values
+     * @return list<array{name: string, description: string, ejemplo: string}>
+     */
+    private static function withValues(array $params, array $values): array
+    {
+        foreach ($params as $i => $param) {
+            if (is_scalar($values[$param['name']] ?? null)) {
+                $params[$i]['ejemplo'] = (string) $values[$param['name']];
+            }
+        }
+
+        return $params;
     }
 
     /**

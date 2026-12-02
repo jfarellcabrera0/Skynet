@@ -47,7 +47,7 @@ class WorkflowRecorder
             return $reply;
         }
 
-        $signature = self::signature($steps);
+        $signature = self::signatureOf($steps);
 
         if (Workflow::query()->where('user_id', $user->id)->where('signature', $signature)->where('status', Workflow::ACTIVE)->exists()) {
             return $reply;
@@ -169,7 +169,7 @@ class WorkflowRecorder
             'parameters' => array_map(fn (array $p): array => ['name' => $p['name'], 'description' => $p['description']], $params),
             'steps' => $steps,
             'graph' => $graph,
-            'signature' => self::signature($steps),
+            'signature' => self::signatureOf($steps),
             'status' => Workflow::ACTIVE,
         ]);
 
@@ -267,7 +267,7 @@ class WorkflowRecorder
     /**
      * @param  list<array{tool: string, arguments: array<string, mixed>}>  $steps
      */
-    private static function signature(array $steps): string
+    public static function signatureOf(array $steps): string
     {
         return hash('sha256', implode('>', array_column($steps, 'tool')));
     }

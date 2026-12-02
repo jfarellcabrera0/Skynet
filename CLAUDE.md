@@ -67,6 +67,12 @@ A tool is one class in `app/Tools/` that implements `Contracts\Tool` (`name`, `d
 - If the tool takes arguments, implement `Contracts\HasExampleArguments` so the model lab's Tools tab can pre-fill its form. Keep dates relative to today and make written values clearly test data. Skip it when the input is an id from an earlier result. `ToolLabEndpointTest` checks that every example still fits its schema.
 - Usually add an Eval case and a `tests/Feature/**/…WiringTest.php` that asserts the binding and the registration.
 
+### Workflows
+
+Saved and planned workflows are graphs (`app/Workflows/`, full guide in `docs/workflows.md`). Steps reference parameters, earlier results and run-time dates; conditions and capped loops are deterministic. `GraphValidator` checks a graph against tool schemas and declared outputs without running it. `WorkflowEngine` runs it under `StepPolicy`: argument checks, retries for reads only, effects at most once, and per-step approval for external calls built from run-time data. Every run is logged in `workflow_runs`.
+
+`planificar_flujo` (always offered, except on plain chat) plans multi-step requests with Laya and the brain, validates and dry-runs them, and stores a pending `WorkflowPlan`. `aprobar_plan` runs and saves it on the owner's clear yes; each external step of that first run still goes through the approval gate. Graph-caused failures come back with a repair plan. The memory tables (`workflow_runs`, `workflow_plans`, `workflow_versions`) are never deleted.
+
 ### External-service seams (important for testing)
 
 Every external dependency sits behind an interface that's bound in `AppServiceProvider`. Tests swap in fakes from `tests/Support/`:

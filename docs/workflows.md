@@ -115,6 +115,18 @@ The brain explains the steps in functional terms and asks. `aprobar_plan` is off
 
 Measured on 2026-11-30 against the live Qwen3.5-9B and Laya, with three Spanish requests (web search plus a note, Amazon emails to tracking, tomorrow's appointments to travel times): every plan validated, in 1–3 answers and 5–17 s. With only Laya's routed tools in the catalog, the cross-branch request produced a plan that was valid but wrong, which is why the catalog is full.
 
+## Repair
+
+When a saved workflow fails because of **its own graph**, its result comes back with a proposed fix under `reparacion`. Graph failures are `invalid_arguments`, `reference_failed`, `not_a_list`, `unknown_tool` (the tool was removed) and `execution_failed`. Missing data (`no_result`, a service down) isn't the graph's fault and isn't repaired.
+
+`WorkflowRepair` asks the planner for a corrected graph. It passes the current graph and parameters, the step that failed and why, and the failed run's parameter values, which are used to rehearse the fix. The fix is a `WorkflowPlan` linked to the workflow (`workflow_id`). The brain explains what failed and what changes, and the user approves it with `aprobar_plan` like any plan. One pending repair per workflow and session is reused rather than planned again.
+
+**Applying an approved repair** (`PlanApproval`):
+- It **resumes the failed run**. Effect steps that completed there are reused, but only when the same tool sits at the same path, since a repaired graph may have moved things.
+- When the run works, the old graph is kept as a `WorkflowVersion` (immutable), and the workflow gets the new graph, `version + 1`, `active` status and a zeroed failure count. The vault copy is rewritten.
+
+A workflow hidden as `needs_repair` or `broken` is still found by the planner's "already saved?" check. Asking for it again proposes a repair of it instead of a duplicate.
+
 ## Saving a turn as a workflow
 
 After a successful turn with two or more tool calls, Skynet offers to save it (`WorkflowRecorder`). The offer keeps each call's result. `RecordedTurn` turns the calls into a graph that generalises:
