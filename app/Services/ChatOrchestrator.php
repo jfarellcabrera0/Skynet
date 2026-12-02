@@ -10,6 +10,7 @@ use App\Routing\RoutingTree;
 use App\Routing\ToolRouter;
 use App\Services\Brain\ChatModel;
 use App\Services\Ollama\OllamaConnectionException;
+use App\Settings\ToolSettings;
 use App\Tools\ToolArguments;
 use App\Tools\ToolRegistry;
 use App\Workflows\WorkflowRecorder;
@@ -78,6 +79,7 @@ class ChatOrchestrator
         private readonly ApprovalGate $gate,
         private readonly WorkflowRecorder $workflows,
         private readonly ToolRouter $router,
+        private readonly ToolSettings $toolSettings,
     ) {}
 
     /**
@@ -141,7 +143,9 @@ class ChatOrchestrator
         // Only the offered definitions are routed; a call to another
         // registered tool (the model can still name one it saw earlier) runs
         // as before, so a narrow route never blocks a turn.
-        $definitions = $this->registry->definitions($enabledTools ?? $route->tools);
+        // Tools switched off in the phone's settings are never offered.
+        $switchedOff = $this->toolSettings->disabled();
+        $definitions = $this->withoutSwitchedOff($this->registry->definitions($enabledTools ?? $route->tools), $switchedOff);
 
         // A narrowed route also gets mas_herramientas: when nothing offered
         // fits (Laya picked the wrong branch), the brain asks and the next
@@ -224,10 +228,10 @@ class ChatOrchestrator
                 if ($name === self::ESCALATION_TOOL && $canEscalate) {
                     if (! $escalated) {
                         $escalated = true;
-                        $definitions = $this->registry->definitions(array_values(array_unique([
+                        $definitions = $this->withoutSwitchedOff($this->registry->definitions(array_values(array_unique([
                             ...RoutingTree::fromConfig($this->registry)->routableTools(),
                             ...($route->tools ?? []),
-                        ])));
+                        ]))), $switchedOff);
                     }
 
                     $messages[] = $this->toolMessage($name, ['ok' => true, 'instrucciones' => 'Ya tienes todas las herramientas. Usa la que sirva para lo que pide el usuario.']);
@@ -331,6 +335,23 @@ class ChatOrchestrator
     }
 
     /**
+     * @param  list<array{type:string,function:array<string,mixed>}>  $definitions
+     * @param  list<string>  $switchedOff
+     * @return list<array{type:string,function:array<string,mixed>}>
+     */
+    private function withoutSwitchedOff(array $definitions, array $switchedOff): array
+    {
+        if ($switchedOff === []) {
+            return $definitions;
+        }
+
+        return array_values(array_filter(
+            $definitions,
+            fn (array $definition): bool => ! in_array($definition['function']['name'] ?? null, $switchedOff, true),
+        ));
+    }
+
+    /**
      * Executes one call (or produces a corrective tool message) and appends
      * to the trace. Unknown tools and schema-invalid args feed an error back
      * to the model as role:'tool' so it can self-heal on the next iteration.
@@ -357,6 +378,12 @@ class ChatOrchestrator
             $record(['error' => 'unknown_tool']);
 
             return $this->toolMessage($name, ['error' => "Unknown tool [{$name}]. Available tools are listed in your instructions."]);
+        }
+
+        if ($this->toolSettings->isDisabled($name)) {
+            $record(['error' => 'tool_disabled']);
+
+            return $this->toolMessage($name, ['error' => "Tool [{$name}] is switched off in the owner's settings. Tell the user it is switched off; don't try to do it another way."]);
         }
 
         if ($enabledTools !== null && ! in_array($name, $enabledTools, true)) {

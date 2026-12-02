@@ -54,6 +54,19 @@ interface VoiceApi {
     suspend fun wake(wav: ByteArray): WakeResponse
 }
 
+/** Ajustes: Google accounts, tools, OwnTracks, integrations. */
+interface SettingsApi {
+    suspend fun googleAccounts(): GoogleAccountsResponse
+    suspend fun googleLink(): GoogleLinkResponse
+    suspend fun syncGoogleAccount(id: Int): GoogleAccountInfo
+    suspend fun selectCalendar(id: Int, selected: Boolean)
+    suspend fun disconnectGoogleAccount(id: Int)
+    suspend fun tools(): ToolSettingsResponse
+    suspend fun updateTool(name: String, enabled: Boolean? = null, preapproved: Boolean? = null): ToolSettingsResponse
+    suspend fun owntracks(): OwntracksStatus
+    suspend fun integrations(): IntegrationsResponse
+}
+
 /**
  * Client for the app's /mobile API. [baseUrl] already ends in /mobile.
  * Every call but [pair] sends the device token as a Bearer token.
@@ -62,7 +75,39 @@ class SkynetClient(
     private val baseUrl: String,
     private val token: String? = null,
     private val http: OkHttpClient = defaultHttp,
-) : SkynetApi, ChatApi, VoiceApi {
+) : SkynetApi, ChatApi, VoiceApi, SettingsApi {
+    override suspend fun googleAccounts(): GoogleAccountsResponse =
+        json.decodeFromString(GoogleAccountsResponse.serializer(), get("/google/accounts"))
+
+    override suspend fun googleLink(): GoogleLinkResponse =
+        json.decodeFromString(GoogleLinkResponse.serializer(), post("/google/link", "{}".toRequestBody(JSON)))
+
+    override suspend fun syncGoogleAccount(id: Int): GoogleAccountInfo =
+        json.decodeFromString(GoogleAccountResponse.serializer(), post("/google/accounts/$id/sync", "{}".toRequestBody(JSON))).account
+
+    override suspend fun selectCalendar(id: Int, selected: Boolean) {
+        val body = json.encodeToString(SelectCalendarRequest.serializer(), SelectCalendarRequest(selected)).toRequestBody(JSON)
+        execute(request("/google/calendars/$id").patch(body).build())
+    }
+
+    override suspend fun disconnectGoogleAccount(id: Int) {
+        execute(request("/google/accounts/$id").delete().build())
+    }
+
+    override suspend fun tools(): ToolSettingsResponse =
+        json.decodeFromString(ToolSettingsResponse.serializer(), get("/settings/tools"))
+
+    override suspend fun updateTool(name: String, enabled: Boolean?, preapproved: Boolean?): ToolSettingsResponse {
+        val body = json.encodeToString(ToolUpdateRequest.serializer(), ToolUpdateRequest(enabled, preapproved)).toRequestBody(JSON)
+        return json.decodeFromString(ToolSettingsResponse.serializer(), execute(request("/settings/tools/$name").patch(body).build()))
+    }
+
+    override suspend fun owntracks(): OwntracksStatus =
+        json.decodeFromString(OwntracksStatus.serializer(), get("/settings/owntracks"))
+
+    override suspend fun integrations(): IntegrationsResponse =
+        json.decodeFromString(IntegrationsResponse.serializer(), get("/settings/integrations"))
+
     override suspend fun wake(wav: ByteArray): WakeResponse {
         val form = MultipartBody.Builder().setType(MultipartBody.FORM)
             .addFormDataPart("audio", "wake.wav", wav.toRequestBody(WAV))

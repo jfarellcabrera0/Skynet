@@ -18,6 +18,11 @@ return [
         // Where the app publishes. From the app container: http://ntfy.
         'base_url' => env('NTFY_BASE_URL', 'http://127.0.0.1:2586'),
 
+        // What the phone's ntfy app subscribes to: the `tailscale serve`
+        // address of the ntfy server (README, "Push to the phone"). The Android
+        // app offers a one-tap subscribe link with it.
+        'public_url' => env('NTFY_PUBLIC_URL', ''),
+
         // The topic the phone subscribes to. The server denies anonymous
         // access, so the name doesn't need to be secret.
         'topic' => env('NTFY_TOPIC', 'skynet'),

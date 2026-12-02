@@ -167,7 +167,8 @@ The Android apps (`android/`) reach Skynet under `/mobile` only, over Tailscale.
 2. Set `MOBILE_PUBLIC_URL=https://<your-pc>.<tailnet>.ts.net:8446` in `.env`.
 3. Run `php artisan device:pair "My phone"` (add `--lab` for the test lab). Scan the QR code in the app within 10 minutes. The code works once. On a light terminal, add `--light`.
 4. To add Google accounts from the phone (Ajustes → Cuentas de Google), add `https://<your-pc>.<tailnet>.ts.net:8446/mobile/google/callback` as an authorized redirect URI on your OAuth client in the Google Cloud console (the app shows the exact address). The first account is the primary one: Gmail and `crear_evento` use it. Extra accounts only add calendars, and you choose which calendars Skynet reads for each account.
-5. `php artisan device:list` shows the paired phones. `php artisan device:revoke <id>` cuts one off at once.
+5. The app's Ajustes tab also switches tools off everywhere and pre-approves external ones. These settings add to `.env` and never undo it. Ajustes also sets up OwnTracks in one tap (with `OWNTRACKS_PUBLIC_URL` set), subscribes the ntfy app (with `NTFY_PUBLIC_URL`), and shows what's connected on the PC.
+6. `php artisan device:list` shows the paired phones. `php artisan device:revoke <id>` cuts one off at once.
 
 Only SHA-256 hashes of codes and tokens are stored. The mobile routes reuse the web app's controllers (`/mobile/chat`, `/mobile/chat/history`, `/mobile/tts`, and with `--lab`, `/mobile/tools`), so a turn from the phone is the same turn as one from the browser. Hands-free mode sends short clips to `/mobile/voice/wake`. Whisper checks them for one of the `VOICE_WAKE_WORDS` (Whisper spells "Skynet" several ways), and the clip is not stored.
 

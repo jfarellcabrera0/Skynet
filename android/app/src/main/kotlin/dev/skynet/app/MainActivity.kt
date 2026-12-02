@@ -2,6 +2,17 @@ package dev.skynet.app
 
 import android.os.Bundle
 import android.Manifest
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import dev.skynet.core.chat.chatErrorText
+import dev.skynet.core.settings.GoogleAccountsCard
+import dev.skynet.core.settings.IntegrationsCard
+import dev.skynet.core.settings.OwntracksCard
+import dev.skynet.core.settings.SettingsViewModel
+import dev.skynet.core.settings.ToolsCard
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -163,6 +174,57 @@ private fun ChatTab(session: SessionState.Paired, onRevoked: () -> Unit, modifie
 }
 
 @Composable
+private fun SettingsTab(session: SessionState.Paired, onRefresh: () -> Unit, onUnpair: () -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val settings: SettingsViewModel = viewModel(
+        key = "settings-" + session.credentials.token.hashCode(),
+        factory = SettingsViewModel.factory(session.credentials),
+    )
+    val state by settings.state.collectAsStateWithLifecycle()
+    val missingApp = stringResource(dev.skynet.core.R.string.settings_app_missing)
+
+    // Back from the browser (Google consent) or OwnTracks: reload.
+    LifecycleResumeEffect(settings) {
+        settings.refresh()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(settings) {
+        settings.open.collect { link ->
+            try {
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, missingApp, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    Column(
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        ConnectionCard(session, onRefresh = onRefresh, onUnpair = onUnpair)
+        state.error?.let { Text(chatErrorText(it), color = MaterialTheme.colorScheme.error) }
+        GoogleAccountsCard(
+            state = state,
+            onAdd = settings::addGoogleAccount,
+            onSync = settings::syncAccount,
+            onSelect = settings::selectCalendar,
+            onDisconnect = settings::disconnectAccount,
+        )
+        VoiceSettingsCard()
+        OwntracksCard(state.owntracks, onOpen = settings::openLink)
+        ToolsCard(
+            state.tools,
+            onEnabled = settings::setToolEnabled,
+            onPreapproved = settings::setToolPreapproved,
+            confirmation = state.confirmation,
+            onDismissConfirmation = settings::dismissConfirmation,
+        )
+        IntegrationsCard(state.integrations, onOpen = settings::openLink)
+    }
+}
+
+@Composable
 private fun Home(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: () -> Unit) {
     var tab by rememberSaveable { mutableStateOf(Tab.Chat) }
 
@@ -186,14 +248,7 @@ private fun Home(state: SessionState.Paired, onRefresh: () -> Unit, onUnpair: ()
     ) { padding ->
         when (tab) {
             Tab.Chat -> ChatTab(state, onRevoked = onRefresh, modifier = Modifier.padding(padding))
-            Tab.Settings -> Column(
-                modifier = Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                ConnectionCard(state, onRefresh = onRefresh, onUnpair = onUnpair)
-                VoiceSettingsCard()
-                Text(stringResource(R.string.settings_tools_coming), style = MaterialTheme.typography.bodyMedium)
-            }
+            Tab.Settings -> SettingsTab(state, onRefresh, onUnpair, Modifier.padding(padding))
         }
     }
 }

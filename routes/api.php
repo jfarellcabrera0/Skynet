@@ -5,6 +5,7 @@ use App\Http\Controllers\ChatController;
 use App\Http\Controllers\MobileChatController;
 use App\Http\Controllers\MobileDeviceController;
 use App\Http\Controllers\MobileGoogleController;
+use App\Http\Controllers\MobileSettingsController;
 use App\Http\Controllers\MobileVoiceController;
 use App\Http\Controllers\OwntracksController;
 use App\Http\Controllers\PushFeedbackController;
@@ -51,6 +52,12 @@ Route::post('/approvals/{token}/{decision}', [ApprovalController::class, 'decide
 
 // "No me sirve" button on pushes. Under /approvals so it shares the one path
 // already exposed to the phone; the one-time token is the credential.
+// Allow / No on the push that confirms a pre-approval asked from the phone.
+// Under /approvals so it shares the path already exposed to the phone.
+Route::post('/approvals/preapproval/{token}/{decision}', [MobileSettingsController::class, 'decidePreapproval'])
+    ->where(['token' => '[A-Za-z0-9]{48}', 'decision' => 'approve|reject'])
+    ->name('approvals.preapproval');
+
 Route::post('/approvals/feedback/{token}', [PushFeedbackController::class, 'notUseful'])
     ->where('token', '[A-Za-z0-9]{48}')
     ->name('push.feedback');
@@ -89,6 +96,14 @@ Route::prefix('mobile')->name('mobile.')->group(function () {
         Route::post('/google/accounts/{account}/sync', [MobileGoogleController::class, 'sync'])->name('google.sync');
         Route::delete('/google/accounts/{account}', [MobileGoogleController::class, 'disconnect'])->name('google.disconnect');
         Route::patch('/google/calendars/{calendar}', [MobileGoogleController::class, 'select'])->name('google.select');
+
+        // Ajustes: tool switches and pre-approvals, OwnTracks, integrations.
+        Route::get('/settings/tools', [MobileSettingsController::class, 'tools'])->name('settings.tools');
+        Route::patch('/settings/tools/{name}', [MobileSettingsController::class, 'updateTool'])
+            ->where('name', '[A-Za-z0-9_\-]+')
+            ->name('settings.tools.update');
+        Route::get('/settings/owntracks', [MobileSettingsController::class, 'owntracks'])->name('settings.owntracks');
+        Route::get('/settings/integrations', [MobileSettingsController::class, 'integrations'])->name('settings.integrations');
     });
 
     Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_LAB)->group(function () {
