@@ -2,10 +2,13 @@
 
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\ChatController;
+use App\Http\Controllers\MobileDeviceController;
 use App\Http\Controllers\OwntracksController;
 use App\Http\Controllers\PushFeedbackController;
 use App\Http\Controllers\ToolController;
+use App\Http\Middleware\AuthenticateDevice;
 use App\Http\Middleware\LabRequestsOnly;
+use App\Models\Device;
 use Illuminate\Support\Facades\Route;
 
 // Stateless sync JSON contract (Fase 0): transport layer only — swappable to
@@ -48,3 +51,29 @@ Route::post('/approvals/{token}/{decision}', [ApprovalController::class, 'decide
 Route::post('/approvals/feedback/{token}', [PushFeedbackController::class, 'notUseful'])
     ->where('token', '[A-Za-z0-9]{48}')
     ->name('push.feedback');
+
+// Android apps (android/). Exposed to the phone on its own through
+// `tailscale serve --set-path=/mobile`, never the whole app. Pairing trades a
+// one-time code from `php artisan device:pair` for a device token; every
+// other route needs that token (AuthenticateDevice), and the lab routes need
+// a device paired with --lab.
+Route::prefix('mobile')->name('mobile.')->group(function () {
+    Route::post('/pair', [MobileDeviceController::class, 'pair'])
+        ->middleware('throttle:10,1')
+        ->name('pair');
+
+    Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_CHAT)->group(function () {
+        Route::get('/me', [MobileDeviceController::class, 'me'])->name('me');
+        Route::delete('/me', [MobileDeviceController::class, 'revoke'])->name('revoke');
+        Route::post('/chat', [ChatController::class, 'store'])->name('chat.store');
+        Route::get('/chat/history', [ChatController::class, 'history'])->name('chat.history');
+        Route::post('/tts', [ChatController::class, 'speak'])->name('tts.speak');
+    });
+
+    Route::middleware(AuthenticateDevice::class.':'.Device::SCOPE_LAB)->group(function () {
+        Route::get('/tools', [ToolController::class, 'index'])->name('tools.index');
+        Route::post('/tools/{name}', [ToolController::class, 'run'])
+            ->where('name', '[A-Za-z0-9_\-]+')
+            ->name('tools.run');
+    });
+});
