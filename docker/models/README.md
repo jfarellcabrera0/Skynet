@@ -38,7 +38,10 @@ Requirements: Docker with the NVIDIA runtime (Docker Desktop + WSL2 on Windows) 
 - The serving containers are attached **only** to the `models` network, declared `internal: true`. They have no route to the internet: a `curl https://huggingface.co` from inside fails with `Could not resolve host`.
 - `HF_HUB_OFFLINE=1` makes the Python services load from the local cache only. This matters: given a repo id, `qwen-tts` makes transformers call the Hub `model_info` API at load time. `tts-python/server.py` resolves the local snapshot path first so that call never happens.
 - `fetch` is the only container with egress. It downloads weights and never sees user data.
-- Because the network is internal, the services publish no host ports. Reach them through the model lab (`tools/model-lab`) or `docker compose exec <service> curl …`.
+- Because the network is internal, the services publish no host ports. Two containers bridge it to the host, both bound to `127.0.0.1`:
+  - `gateway` (nginx, `:5190`) is what the Laravel app uses: `/brain/*`, `/stt/*` and `/tts/*` proxy to the matching service, streaming responses unbuffered. The decision engine isn't exposed yet.
+  - `lab` (`:5180`) is the dev console in `tools/model-lab`.
+- To call a service directly, go through the gateway (`curl http://127.0.0.1:5190/brain/health`) or use `docker compose exec <service> curl …`.
 
 ## Measured on an RTX 5060 Ti 16 GB + 64 GB RAM
 

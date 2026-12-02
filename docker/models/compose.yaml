@@ -36,7 +36,8 @@ networks:
   models:
     internal: true
   egress: {}
-  # The lab's own network, so it can publish a host port (internal networks cannot).
+  # Host-facing network for the lab and the gateway, so they can publish
+  # loopback ports (containers only on an internal network cannot).
   lab: {}
 
 volumes:
@@ -182,3 +183,19 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     networks: [models, lab]
     restart: unless-stopped
+
+  # Gateway for the app on the host: /brain, /stt and /tts on 127.0.0.1 only.
+  # See gateway/nginx.conf. The model containers themselves stay egress-free.
+  gateway:
+    image: nginx:1.27-alpine
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-5190}:8080"
+    networks: [models, lab]
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
