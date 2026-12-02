@@ -30,6 +30,8 @@ yarn-error.log
 
 # Local Obsidian vault (privacy: personal interview data must never be committed).
 /main_obsidian/
+# Skynet's own memory vault (life log, daily notes): personal data too.
+/skynet_memory/
 
 # Local model stack: per-machine config and downloaded weights.
 /docker/models/.env

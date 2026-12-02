@@ -23,21 +23,32 @@ class NotesIndexerService
         private readonly NoteIndex $noteIndex,
     ) {}
 
-    /** Index the vault for the given (or first) user; returns chunks embedded. */
+    /**
+     * Index every configured vault that exists for the given (or first)
+     * user; returns chunks embedded. A missing vault is skipped and its rows
+     * are left alone.
+     */
     public function index(?User $user = null): int
     {
-        $vault = config('notes.vault_path');
-
-        if (! is_string($vault) || ! File::isDirectory($vault)) {
-            return 0;
-        }
-
         $user ??= User::query()->first();
 
         if ($user === null) {
             return 0;
         }
 
+        $embedded = 0;
+
+        foreach (Vaults::all() as $vault) {
+            if (File::isDirectory($vault['path'])) {
+                $embedded += $this->indexVault($user, $vault['name'], $vault['path']);
+            }
+        }
+
+        return $embedded;
+    }
+
+    private function indexVault(User $user, string $name, string $vault): int
+    {
         $seen = [];
         $embedded = 0;
 
@@ -50,6 +61,7 @@ class NotesIndexerService
 
             $existing = $this->noteIndex->newQuery()
                 ->where('user_id', $user->id)
+                ->where('vault', $name)
                 ->where('path', $relative)
                 ->first();
 
@@ -59,12 +71,14 @@ class NotesIndexerService
 
             $this->noteIndex->newQuery()
                 ->where('user_id', $user->id)
+                ->where('vault', $name)
                 ->where('path', $relative)
                 ->delete();
 
             foreach (self::chunk($content, config('notes.chunk_chars')) as $index => $chunkContent) {
                 $this->noteIndex->create([
                     'user_id' => $user->id,
+                    'vault' => $name,
                     'path' => $relative,
                     'relative_path' => $relative,
                     'chunk_index' => $index,
@@ -80,6 +94,7 @@ class NotesIndexerService
 
         $this->noteIndex->newQuery()
             ->where('user_id', $user->id)
+            ->where('vault', $name)
             ->whereNotIn('path', $seen)
             ->delete();
 
@@ -98,17 +113,18 @@ class NotesIndexerService
      */
     public function indexFile(string $absolute, ?User $user = null): int
     {
-        $vault = config('notes.vault_path');
-
-        if (! is_string($vault) || ! File::isFile($absolute)) {
+        if (! File::isFile($absolute)) {
             return 0;
         }
 
-        $root = realpath($vault);
+        $vault = Vaults::containing($absolute);
 
-        if ($root === false || ! $this->isWithin($root, $absolute)) {
+        if ($vault === null) {
             return 0;
         }
+
+        $root = $vault['path'];
+        $absolute = str_replace('\\', '/', $absolute);
 
         $user ??= User::query()->first();
 
@@ -122,6 +138,7 @@ class NotesIndexerService
 
         $this->noteIndex->newQuery()
             ->where('user_id', $user->id)
+            ->where('vault', $vault['name'])
             ->where('path', $relative)
             ->delete();
 
@@ -130,6 +147,7 @@ class NotesIndexerService
         foreach (self::chunk($content, config('notes.chunk_chars')) as $index => $chunkContent) {
             $this->noteIndex->create([
                 'user_id' => $user->id,
+                'vault' => $vault['name'],
                 'path' => $relative,
                 'relative_path' => $relative,
                 'chunk_index' => $index,
@@ -240,14 +258,6 @@ class NotesIndexerService
     private function relativePath(string $vault, string $absolute): string
     {
         return ltrim(str_replace($vault, '', $absolute), '/\\');
-    }
-
-    /** True when $absolute is inside (or equal to) the vault $root. */
-    private function isWithin(string $root, string $absolute): bool
-    {
-        $root = rtrim($root, '/\\');
-
-        return $absolute === $root || str_starts_with($absolute, $root.'/');
     }
 
     /** @return list<string> */

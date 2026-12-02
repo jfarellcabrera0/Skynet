@@ -46,7 +46,7 @@ function followUpVault(): string
 {
     $vault = storage_path('framework/testing/follow_up_flow_'.uniqid());
     File::ensureDirectoryExists($vault);
-    config(['notes.vault_path' => $vault]);
+    config(['notes.skynet_vault_path' => $vault]);
 
     return $vault;
 }
