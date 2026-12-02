@@ -105,6 +105,10 @@ Then set `PUSH_DRIVER=ntfy` and `NTFY_TOKEN` in `.env` and run `php artisan push
 
 The server only listens on `127.0.0.1:2586`. To reach it from the phone over Tailscale, run `tailscale serve --bg --https=8443 http://127.0.0.1:2586` and set `NTFY_PUBLIC_URL` to the address it prints. In the app, add that server under Settings → Users with the `skynet` user, then subscribe to the `skynet` topic. Delivery needs `queue:work` running, because pushes are queued.
 
+## Daily notes
+
+Every night (03:30 by default, `DAILY_NOTE_HOUR`) Skynet writes yesterday's note into its own vault: `Daily/YYYY-MM-DD.md` with the day's events, places, trips, reminders sent and what you asked in chat, plus a short summary by the local brain (`DAILY_NOTE_SUMMARY=false` to skip it). Each place visited gets a `Lugares/<name>.md` note. Notes link back to the rows they came from in their frontmatter, and the vault is kept under local git (no remote), so a rewritten note never loses its previous text. Run `php artisan daily-note:write [YYYY-MM-DD]` to write one now.
+
 ## Phone location (OwnTracks)
 
 The Android [OwnTracks](https://owntracks.org) app posts each GPS fix to `POST /ingest/owntracks`. Fixes go into a temporary buffer that visit detection turns into places, visits and trips; raw points are then wiped.
