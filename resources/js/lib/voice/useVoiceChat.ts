@@ -2,6 +2,7 @@ import { computed, ref } from 'vue';
 import type { ComputedRef, Ref } from 'vue';
 import { VOICE_LANGUAGE } from './config';
 import type {
+    AudioPost,
     ChatPost,
     MicOps,
     VoiceChatState,
@@ -76,6 +77,10 @@ function defaultPlayAudio(blob: Blob): Promise<void> {
  * The `muted` ref (set while synthesizing/playing) plus `detector.suspend()`
  * form the audio-feedback-loop guard: the assistant never transcribes its own
  * spoken reply.
+ *
+ * When `audioPost` is given, captured audio skips `engine.transcribe` and goes
+ * to the server in one request (STT + brain); only the reply tail
+ * (synthesize → play) runs through the engine.
  */
 export function useVoiceChat(
     getEngine: () => VoiceEngine | null,
@@ -83,6 +88,7 @@ export function useVoiceChat(
     mic: MicOps,
     playAudio: (blob: Blob) => Promise<void> = defaultPlayAudio,
     getWakeDetector: () => WakeWordDetector | null = () => null,
+    audioPost?: AudioPost,
 ): UseVoiceChat {
     const state = ref<VoiceChatState>('idle');
     const error = ref<string | null>(null);
@@ -162,6 +168,12 @@ export function useVoiceChat(
             mic.release();
             micStream.value = null;
 
+            if (audioPost) {
+                await sendAudio(audio);
+
+                return;
+            }
+
             const text = await engine.transcribe(audio, VOICE_LANGUAGE, (p) => {
                 progress.value = p;
             });
@@ -191,43 +203,75 @@ export function useVoiceChat(
         state.value = 'calling';
 
         try {
-            const replyText = await chatPost(message);
+            await speakReply(await chatPost(message));
+        } catch (e) {
+            failTurn(e, 'Request failed.');
+        }
+    }
 
-            reply.value = replyText;
+    /** Whole turn from audio: the server transcribes and answers in one call. */
+    async function sendAudio(audio: Float32Array): Promise<void> {
+        if (!audioPost) {
+            throw new Error('Audio turns are not configured.');
+        }
 
-            const engine = getEngine();
+        state.value = 'calling';
 
-            // Text fallback / greeting without a voice engine: show the text
-            // reply only. When an engine is present, synthesize and speak it.
-            if (engine === null) {
-                finishReply();
+        try {
+            const turn = await audioPost(audio);
+            const heard = turn.transcript.trim();
+
+            if (heard.length === 0) {
+                state.value = mode.value === 'wake' ? 'listening' : 'idle';
 
                 return;
             }
 
-            // Audio-feedback-loop guard: while we produce and play the reply,
-            // drop incoming audio so the own voice is never transcribed.
-            muted.value = true;
-            wakeDetector.value?.suspend();
-
-            state.value = 'synthesizing';
-
-            const wav = await engine.synthesize(replyText);
-
-            state.value = 'playing';
-            await playAudio(wav);
-
-            finishReply();
+            transcription.value = heard;
+            await speakReply(turn.reply);
         } catch (e) {
-            error.value = e instanceof Error ? e.message : 'Request failed.';
+            failTurn(e, 'Request failed.');
+        }
+    }
 
-            if (mode.value === 'wake') {
-                muted.value = false;
-                wakeDetector.value?.resume();
-                state.value = 'listening';
-            } else {
-                state.value = 'error';
-            }
+    /** Reply tail shared by text and audio turns: show, synthesize, play. */
+    async function speakReply(replyText: string): Promise<void> {
+        reply.value = replyText;
+
+        const engine = getEngine();
+
+        // Text fallback / greeting without a voice engine: show the text
+        // reply only. When an engine is present, synthesize and speak it.
+        if (engine === null) {
+            finishReply();
+
+            return;
+        }
+
+        // Audio-feedback-loop guard: while we produce and play the reply,
+        // drop incoming audio so the own voice is never transcribed.
+        muted.value = true;
+        wakeDetector.value?.suspend();
+
+        state.value = 'synthesizing';
+
+        const wav = await engine.synthesize(replyText);
+
+        state.value = 'playing';
+        await playAudio(wav);
+
+        finishReply();
+    }
+
+    function failTurn(e: unknown, fallback: string): void {
+        error.value = e instanceof Error ? e.message : fallback;
+
+        if (mode.value === 'wake') {
+            muted.value = false;
+            wakeDetector.value?.resume();
+            state.value = 'listening';
+        } else {
+            state.value = 'error';
         }
     }
 
@@ -250,6 +294,12 @@ export function useVoiceChat(
     }
 
     async function handleUtterance(audio: Float32Array): Promise<void> {
+        if (audioPost) {
+            await sendAudio(audio);
+
+            return;
+        }
+
         state.value = 'transcribing';
 
         try {

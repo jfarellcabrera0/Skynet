@@ -25,6 +25,15 @@ export type VoiceChatState =
 
 export type ChatPost = (message: string) => Promise<string>;
 
+/**
+ * Sends recorded audio for a whole turn (server-side STT, then the brain) and
+ * resolves with what was heard and the reply. An empty transcript means no
+ * speech was recognized.
+ */
+export type AudioPost = (
+    audio: Float32Array,
+) => Promise<{ transcript: string; reply: string }>;
+
 /** Manual push-to-talk vs hands-free always-listening. */
 export type VoiceMode = 'push' | 'wake';
 

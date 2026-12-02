@@ -8,8 +8,13 @@ use App\Services\ChatLoopExhaustedException;
 use App\Services\ChatOrchestrator;
 use App\Services\ConversationService;
 use App\Services\Ollama\OllamaConnectionException;
+use App\Services\Speech\SpeechServiceException;
+use App\Services\Speech\SpeechToText;
+use App\Services\Speech\TextToSpeech;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Http\UploadedFile;
 
 class ChatController extends Controller
 {
@@ -18,16 +23,50 @@ class ChatController extends Controller
      * the orchestrator: an omitted session_id falls back to the default session
      * so single-turn behaviour is unchanged. Swappable to SSE later without
      * touching the orchestrator core.
+     *
+     * Takes either a text `message`, which goes straight to the brain, or an
+     * `audio` upload (multipart), which is transcribed by the local STT first;
+     * the transcript then runs the same turn. The response says which input was
+     * used and, for audio, carries the transcript.
      */
-    public function store(Request $request, ChatOrchestrator $orchestrator): JsonResponse
+    public function store(Request $request, ChatOrchestrator $orchestrator, SpeechToText $stt): JsonResponse
     {
         $validated = $request->validate([
-            'message' => ['required', 'string', 'min:1'],
+            'message' => ['required_without:audio', 'nullable', 'string', 'min:1'],
+            'audio' => ['required_without:message', 'nullable', 'file', 'max:'.(int) config('voice.stt.max_upload_kb')],
+            'language' => ['sometimes', 'nullable', 'string', 'max:8'],
             'session_id' => ['sometimes', 'nullable', 'string', 'max:255'],
         ]);
 
+        $audio = $request->file('audio');
+        $transcript = null;
+
+        if ($audio instanceof UploadedFile && ! filled($validated['message'] ?? null)) {
+            try {
+                $transcript = $stt->transcribe(
+                    (string) $audio->get(),
+                    $audio->getClientOriginalName() ?: 'audio.webm',
+                    $validated['language'] ?? null,
+                )->text;
+            } catch (SpeechServiceException $e) {
+                return response()->json([
+                    'error' => 'stt_unreachable',
+                    'message' => $e->getMessage(),
+                ], 502);
+            }
+
+            if ($transcript === '') {
+                return response()->json([
+                    'error' => 'empty_transcript',
+                    'message' => 'No speech was recognized in the audio.',
+                ], 422);
+            }
+        }
+
+        $message = $transcript ?? (string) $validated['message'];
+
         try {
-            $result = $orchestrator->handle($validated['message'], $validated['session_id'] ?? null);
+            $result = $orchestrator->handle($message, $validated['session_id'] ?? null);
         } catch (BrainConnectionException $e) {
             return response()->json([
                 'error' => 'brain_unreachable',
@@ -45,7 +84,34 @@ class ChatController extends Controller
             ], 500);
         }
 
-        return response()->json($result->toArray());
+        return response()->json([
+            ...$result->toArray(),
+            'input' => $transcript !== null ? 'audio' : 'text',
+            'transcript' => $transcript,
+        ]);
+    }
+
+    /** Speak a text (usually an assistant reply) with the local TTS; returns audio/wav. */
+    public function speak(Request $request, TextToSpeech $tts): Response|JsonResponse
+    {
+        $validated = $request->validate([
+            'text' => ['required', 'string', 'min:1', 'max:20000'],
+            'language' => ['sometimes', 'nullable', 'string', 'max:8'],
+        ]);
+
+        try {
+            $speech = $tts->synthesize($validated['text'], $validated['language'] ?? null);
+        } catch (SpeechServiceException $e) {
+            return response()->json([
+                'error' => 'tts_unreachable',
+                'message' => $e->getMessage(),
+            ], 502);
+        }
+
+        return response($speech->audio, 200, [
+            'Content-Type' => $speech->mimeType,
+            'Cache-Control' => 'no-store',
+        ]);
     }
 
     /**

@@ -5,6 +5,7 @@ import MarkdownRenderer from '@/components/MarkdownRenderer.vue';
 import AssistantVisualizer from '@/lib/assistant/AssistantVisualizer.vue';
 import type { AssistantVisualState } from '@/lib/assistant/types';
 import { useAssistantState } from '@/lib/assistant/useAssistantState';
+import { ChatApiError, postChatAudio } from '@/lib/voice/serverSpeech';
 
 interface ToolCallTrace {
     name: string;
@@ -137,19 +138,102 @@ async function send(): Promise<void> {
             return;
         }
 
-        const data = payload as ChatResponse;
-
-        if (data.session_id) {
-            sessionId.value = data.session_id;
-            localStorage.setItem(SESSION_KEY, data.session_id);
-        }
-
-        history.value = data.history ?? [];
-        historyHydrated = true;
-        toolCalls.value = data.tool_calls ?? [];
-        await scrollToBottom();
+        await applyTurn(payload as ChatResponse);
     } catch {
         error.value = 'Could not reach the server.';
+    } finally {
+        loading.value = false;
+    }
+}
+
+async function applyTurn(data: ChatResponse): Promise<void> {
+    if (data.session_id) {
+        sessionId.value = data.session_id;
+        localStorage.setItem(SESSION_KEY, data.session_id);
+    }
+
+    history.value = data.history ?? [];
+    historyHydrated = true;
+    toolCalls.value = data.tool_calls ?? [];
+    await scrollToBottom();
+}
+
+// Voice input: record a clip and send it to /chat as audio. The server
+// transcribes it with the local Whisper and then asks the brain; the
+// transcript comes back as the user turn in the history.
+const recording = ref(false);
+let recorder: MediaRecorder | null = null;
+let chunks: Blob[] = [];
+
+async function toggleRecording(): Promise<void> {
+    if (recording.value) {
+        recorder?.stop();
+
+        return;
+    }
+
+    if (loading.value) {
+        return;
+    }
+
+    error.value = null;
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+        });
+        const active = new MediaRecorder(stream);
+
+        chunks = [];
+        active.ondataavailable = (event) => {
+            if (event.data.size > 0) {
+                chunks.push(event.data);
+            }
+        };
+        active.onstop = () => {
+            stream.getTracks().forEach((track) => track.stop());
+            recording.value = false;
+            void sendAudio(
+                new Blob(chunks, { type: active.mimeType || 'audio/webm' }),
+            );
+        };
+        active.start();
+        recorder = active;
+        recording.value = true;
+    } catch {
+        error.value = 'Microphone unavailable.';
+    }
+}
+
+async function sendAudio(clip: Blob): Promise<void> {
+    if (clip.size === 0) {
+        return;
+    }
+
+    loading.value = true;
+    toolCalls.value = [];
+
+    try {
+        const extension = clip.type.includes('ogg')
+            ? 'ogg'
+            : clip.type.includes('mp4')
+              ? 'm4a'
+              : 'webm';
+
+        await applyTurn(
+            (await postChatAudio(
+                clip,
+                sessionId.value,
+                `turn.${extension}`,
+            )) as ChatResponse,
+        );
+    } catch (e) {
+        error.value =
+            e instanceof ChatApiError && e.code === 'empty_transcript'
+                ? 'No speech was recognized. Try again a little closer to the mic.'
+                : e instanceof Error
+                  ? e.message
+                  : 'Could not reach the server.';
     } finally {
         loading.value = false;
     }
@@ -304,11 +388,25 @@ async function send(): Promise<void> {
                 <div class="flex flex-1 gap-2">
                     <button
                         type="button"
-                        disabled
-                        aria-disabled="true"
-                        aria-label="Voice input is not available here"
-                        title="Voice input lives in Voice Chat"
-                        class="shrink-0 rounded-lg border border-hud-frame bg-hud-panel px-3 text-hud-text-dim"
+                        :disabled="loading && !recording"
+                        :aria-pressed="recording"
+                        :aria-label="
+                            recording
+                                ? 'Stop recording and send'
+                                : 'Record a voice message'
+                        "
+                        :title="
+                            recording
+                                ? 'Stop and send'
+                                : 'Record a voice message'
+                        "
+                        class="shrink-0 rounded-lg border px-3 disabled:opacity-50"
+                        :class="
+                            recording
+                                ? 'animate-pulse border-red-400 bg-red-500/20 text-red-300'
+                                : 'border-hud-frame bg-hud-panel text-hud-text-dim hover:text-hud-text'
+                        "
+                        @click="toggleRecording"
                     >
                         <svg
                             xmlns="http://www.w3.org/2000/svg"
