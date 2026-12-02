@@ -76,10 +76,52 @@ class WorkflowTool implements DeclaresEffect, Tool
 
     public function describe(array $args): string
     {
-        $values = array_filter($args, 'is_scalar');
+        // Show what will really run: each step, described by its own tool
+        // when it has an effect, with the parameters filled in.
+        $values = [];
 
-        return 'Ejecutar el flujo «'.$this->workflow->name.'»'
-            .($values !== [] ? ' con '.implode(', ', array_map(fn ($k, $v): string => "{$k}={$v}", array_keys($values), $values)) : '');
+        foreach ($this->workflow->parameters as $param) {
+            $value = $args[$param['name']] ?? null;
+            $values['{{'.$param['name'].'}}'] = is_scalar($value) ? (string) $value : '';
+        }
+
+        $registry = app(ToolRegistry::class);
+        $steps = [];
+
+        foreach ($this->workflow->steps as $i => $step) {
+            $filled = self::fill($step['arguments'], $values);
+            $tool = $registry->has($step['tool']) ? $registry->get($step['tool']) : null;
+
+            $steps[] = ($i + 1).') '.($tool instanceof DeclaresEffect
+                ? $tool->describe($filled)
+                : $step['tool'].' '.mb_substr((string) json_encode($filled, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 0, 150));
+        }
+
+        return mb_substr('Ejecutar el flujo «'.$this->workflow->name.'»: '.implode('; ', $steps), 0, 500);
+    }
+
+    /**
+     * Every external step's own checks (e.g. allowed calendars) run before
+     * the gate asks.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    public function validate(array $args): void
+    {
+        $values = [];
+
+        foreach ($this->workflow->parameters as $param) {
+            $value = $args[$param['name']] ?? null;
+            $values['{{'.$param['name'].'}}'] = is_scalar($value) ? (string) $value : '';
+        }
+
+        $registry = app(ToolRegistry::class);
+
+        foreach ($this->workflow->steps as $step) {
+            if ($registry->has($step['tool']) && method_exists($registry->get($step['tool']), 'validate')) {
+                $registry->get($step['tool'])->validate(self::fill($step['arguments'], $values));
+            }
+        }
     }
 
     /**

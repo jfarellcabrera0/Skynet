@@ -11,6 +11,10 @@ return [
     // e.g. "crear_evento:calendario=primary". Empty = always ask.
     'preapproved' => env('APPROVALS_PREAPPROVED', ''),
 
+    // Google calendar ids crear_evento may write to, comma-separated.
+    // Anything else is refused before it reaches the approval question.
+    'calendar_writable_ids' => env('CALENDAR_WRITABLE_IDS', 'primary'),
+
     // How long an approval request stays open.
     'ttl_minutes' => (int) env('APPROVALS_TTL_MINUTES', 120),
 

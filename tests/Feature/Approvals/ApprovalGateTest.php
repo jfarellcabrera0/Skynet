@@ -52,7 +52,7 @@ it('holds an external action for approval and asks on the phone with buttons', f
 
     expect($result['status'])->toBe('pending_approval')
         ->and($result['accion_id'])->toBe($action->id)
-        ->and($result['resumen'])->toBe('Crear el evento «Cena con Ana» el sábado 5 de diciembre a las 21:00 en Can Paixano')
+        ->and($result['resumen'])->toBe('Crear el evento «Cena con Ana» el sábado 5 de diciembre a las 21:00 hasta las 22:00 en Can Paixano')
         ->and($this->writer->created)->toBe([])
         ->and($this->push->sent)->toHaveCount(1)
         ->and($this->push->sent[0]->body)->toBe($result['resumen'])
@@ -69,7 +69,7 @@ it('sends no buttons when the phone cannot reach the approval URL', function () 
 });
 
 it('runs pre-approved calls without asking, matching their conditions', function () {
-    config(['approvals.preapproved' => 'crear_evento:calendario=primary']);
+    config(['approvals.preapproved' => 'crear_evento:calendario=primary', 'approvals.calendar_writable_ids' => 'primary,trabajo']);
 
     $direct = crear(['calendario' => 'primary']);
     $asked = crear(['calendario' => 'trabajo']);
@@ -165,6 +165,17 @@ it('approves from the phone button once, and confirms with a push', function () 
     expect($this->writer->created)->toHaveCount(1)
         ->and(end($this->push->sent)->title)->toBe('Hecho')
         ->and(ActionAudit::query()->sole()->decision)->toBe('approved_push');
+});
+
+it('shows every argument in the approval text and refuses calendars that are not allowed', function () {
+    config(['approvals.calendar_writable_ids' => 'primary,familia']);
+
+    $result = crear(['calendario' => 'familia', 'fin' => '2026-12-05T23:30', 'descripcion' => 'Llevar vino']);
+
+    expect($result['resumen'])->toBe('Crear el evento «Cena con Ana» el sábado 5 de diciembre a las 21:00 hasta las 23:30 en Can Paixano (calendario familia) — notas: «Llevar vino»');
+
+    expect(fn () => crear(['calendario' => 'ana@example.com']))->toThrow(InvalidArgumentException::class)
+        ->and(PendingAction::query()->count())->toBe(1);
 });
 
 it('keeps the audit log append-only', function () {

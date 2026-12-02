@@ -17,7 +17,7 @@ use Tests\Support\FakeCalendarEventsReader;
  * the failure isolation of the sweep.
  */
 it('registers the calendar and conversations collectors', function () {
-    expect(app(CollectorRegistry::class)->names())->toBe(['calendar', 'conversations']);
+    expect(app(CollectorRegistry::class)->names())->toBe(['calendar', 'conversations', 'gmail']);
 });
 
 it('schedules the collector sweep', function () {

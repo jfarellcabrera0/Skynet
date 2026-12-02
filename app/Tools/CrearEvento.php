@@ -52,6 +52,17 @@ class CrearEvento implements DeclaresEffect, Tool
         return Effect::External;
     }
 
+    /**
+     * Called by the approval gate before asking: bad arguments (a calendar
+     * that isn't allowed, a malformed date) are refused up front.
+     *
+     * @param  array<string, mixed>  $args
+     */
+    public function validate(array $args): void
+    {
+        $this->normalise($args);
+    }
+
     public function describe(array $args): string
     {
         try {
@@ -65,7 +76,16 @@ class CrearEvento implements DeclaresEffect, Tool
         $when = $event['all_day'] ? $start->isoFormat('dddd D [de] MMMM') : $start->isoFormat('dddd D [de] MMMM [a las] HH:mm');
         $where = $event['location'] !== null ? ' en '.$event['location'] : '';
 
-        return "Crear el evento «{$event['title']}» el {$when}{$where}";
+        // Everything that changes what gets created is shown, so the owner
+        // approves exactly what will happen.
+        $end = CarbonImmutable::parse($event['end'], $event['timezone']);
+        $until = $event['all_day']
+            ? ($end->subDay()->toDateString() !== $start->toDateString() ? ' hasta el '.$end->subDay()->format('d/m') : '')
+            : ' hasta las '.$end->format('H:i').($end->toDateString() !== $start->toDateString() ? ' del '.$end->format('d/m') : '');
+        $calendar = $event['calendar'] !== 'primary' ? ' (calendario '.$event['calendar'].')' : '';
+        $notes = $event['description'] !== null ? ' — notas: «'.mb_substr($event['description'], 0, 200).'»' : '';
+
+        return "Crear el evento «{$event['title']}» el {$when}{$until}{$where}{$calendar}{$notes}";
     }
 
     /**
@@ -127,6 +147,14 @@ class CrearEvento implements DeclaresEffect, Tool
         $text = fn (string $key, int $max): ?string => is_string($args[$key] ?? null) && trim($args[$key]) !== ''
             ? mb_substr(trim($args[$key]), 0, $max) : null;
 
+        // Only calendars the owner allowed in settings can be written to.
+        $calendar = $text('calendario', 200) ?? 'primary';
+        $writable = array_filter(array_map('trim', explode(',', (string) config('approvals.calendar_writable_ids', 'primary'))));
+
+        if (! in_array($calendar, $writable, true)) {
+            throw new InvalidArgumentException("crear_evento: calendar {$calendar} is not allowed (CALENDAR_WRITABLE_IDS).");
+        }
+
         return [
             'title' => mb_substr($title, 0, 200),
             'start' => $allDay ? $start->toDateString() : $start->format('Y-m-d\TH:i:s'),
@@ -134,7 +162,7 @@ class CrearEvento implements DeclaresEffect, Tool
             'all_day' => $allDay,
             'location' => $text('ubicacion', 200),
             'description' => $text('descripcion', 1000),
-            'calendar' => $text('calendario', 200) ?? 'primary',
+            'calendar' => $calendar,
             'timezone' => $timezone,
         ];
     }

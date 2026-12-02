@@ -92,6 +92,11 @@ class ApprovalGate
      */
     private function ask(User $user, Tool $tool, array $args): array
     {
+        // Refuse bad arguments before asking, rather than after approval.
+        if (method_exists($tool, 'validate')) {
+            $tool->validate($args);
+        }
+
         $summary = $tool instanceof DeclaresEffect ? $tool->describe($args) : $tool->name();
 
         $action = PendingAction::create([

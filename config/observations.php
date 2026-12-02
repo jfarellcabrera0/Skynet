@@ -24,6 +24,14 @@ return [
         'max_events' => (int) env('OBSERVATIONS_CALENDAR_MAX_EVENTS', 250),
     ],
 
+    'gmail' => [
+        // Which mail to record (Gmail search syntax): a rolling window, no
+        // spam or promotions. Only sender, subject and snippet are kept.
+        'query' => env('OBSERVATIONS_GMAIL_QUERY', 'newer_than:2d -in:spam -category:promotions -category:social'),
+        'max_messages' => (int) env('OBSERVATIONS_GMAIL_MAX_MESSAGES', 100),
+        'snippet_chars' => (int) env('OBSERVATIONS_GMAIL_SNIPPET_CHARS', 200),
+    ],
+
     'conversations' => [
         // Messages copied per run; the cursor resumes where the last run stopped.
         'batch_size' => (int) env('OBSERVATIONS_CONVERSATIONS_BATCH_SIZE', 500),
