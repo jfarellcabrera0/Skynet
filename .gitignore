@@ -42,3 +42,11 @@ yarn-error.log
 
 # Database and vault backups (docker compose backup service)
 /backups/
+
+# Android apps (android/): Gradle and IDE output, per-machine SDK path.
+/android/.gradle/
+/android/.kotlin/
+/android/build/
+/android/*/build/
+/android/local.properties
+/android/.idea/

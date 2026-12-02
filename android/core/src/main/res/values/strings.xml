@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pair_title">Empareja este móvil</string>
+    <string name="pair_explainer">En el PC, ejecuta «php artisan device:pair» y escanea el código QR. El móvil tiene que estar en tu red de Tailscale.</string>
+    <string name="pair_explainer_lab">En el PC, ejecuta «php artisan device:pair --lab» y escanea el código QR. El móvil tiene que estar en tu red de Tailscale.</string>
+    <string name="pair_scan">Escanear código QR</string>
+    <string name="pair_scan_prompt">Apunta al código QR de device:pair</string>
+    <string name="pair_paste_label">O pega el enlace skynet://pair…</string>
+    <string name="pair_submit">Emparejar</string>
+    <string name="pair_busy">Emparejando…</string>
+
+    <string name="error_invalid_link">Eso no es un enlace de emparejamiento de Skynet.</string>
+    <string name="error_invalid_code">El código ya se ha usado o ha caducado. Genera otro con device:pair.</string>
+    <string name="error_missing_scope">Este código no da acceso al laboratorio. Genera otro con device:pair --lab.</string>
+    <string name="error_unreachable">No se puede contactar con Skynet. Comprueba que Tailscale está activo y que el PC está encendido.</string>
+    <string name="error_revoked">Este móvil se ha desemparejado desde el PC. Vuelve a emparejarlo.</string>
+    <string name="error_server">Skynet ha respondido con un error. Inténtalo de nuevo.</string>
+
+    <string name="connection_title">Conexión</string>
+    <string name="connection_checking">Comprobando…</string>
+    <string name="connection_online">Conectado</string>
+    <string name="connection_offline">Sin conexión con el PC</string>
+    <string name="connection_device">Dispositivo: %1$s</string>
+    <string name="connection_server">Servidor: %1$s</string>
+    <string name="connection_scopes">Permisos: %1$s</string>
+    <string name="connection_refresh">Comprobar</string>
+    <string name="connection_unpair">Desemparejar</string>
+    <string name="connection_unpair_confirm">¿Desemparejar este móvil? Tendrás que volver a escanear un código desde el PC.</string>
+    <string name="cancel">Cancelar</string>
+</resources>
