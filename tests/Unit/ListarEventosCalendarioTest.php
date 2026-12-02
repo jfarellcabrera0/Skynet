@@ -87,8 +87,9 @@ it('maps date-only Google events to all_day true and timed ones to false', funct
     $allDay->setStart($start);
     $allDay->setEnd($end);
 
-    expect(ApiclientCalendarEventsReader::mapEvent($timed))->toBe(calendar_event())
+    expect(ApiclientCalendarEventsReader::mapEvent($timed))->toBe(['id' => null, ...calendar_event()])
         ->and(ApiclientCalendarEventsReader::mapEvent($allDay))->toBe([
+            'id' => null,
             'title' => 'Holiday',
             'start' => '2026-08-21',
             'end' => '2026-08-22',
@@ -121,4 +122,16 @@ it('returns google_not_connected when token refresh fails', function () {
     ]);
 
     expect($result)->toBe(['error' => 'google_not_connected']);
+});
+
+it('drops the Google event id before handing events to the model', function () {
+    $fake = calendar_fake();
+    $fake->handler = fn (): array => [['id' => 'evt1', ...calendar_event()]];
+
+    $result = calendar_tool($fake)->execute([
+        'desde' => '2026-08-21',
+        'hasta' => '2026-08-22',
+    ]);
+
+    expect($result)->toBe(['events' => [calendar_event()]]);
 });
