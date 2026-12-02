@@ -15,7 +15,8 @@ On every start, the container:
 2. creates `.env` from `.env.example` if it's missing and generates `APP_KEY`,
 3. runs `migrate`, and seeds the single owner user if there is none,
 4. runs `npm ci` and `npm run build` (into a named volume, not your `node_modules/`),
-5. serves on port 8000 with 4 workers.
+5. starts `schedule:work` and `queue:work` in the background (each restarts if it dies), so the 15-minute sweeps and pushes to the phone run; set `SKYNET_WORKERS=0` to skip them,
+6. serves on port 8000 with 4 workers.
 
 The container's environment overrides `.env` for the hosts that differ inside Docker: MySQL, the model gateway (`host.docker.internal:5190`), Ollama and OpenCode on the host. Reverb is off (`BROADCAST_CONNECTION=log`), so realtime notification toasts don't arrive; chat and voice don't need them.
 

@@ -43,6 +43,8 @@ services:
       TTS_URL: http://host.docker.internal:5190/tts
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       OPENCODE_BASE_URL: http://host.docker.internal:4096
+      # Push goes to the ntfy service when its profile is up (PUSH_DRIVER=ntfy).
+      NTFY_BASE_URL: http://ntfy
       # Reverb (realtime notifications) needs a PECL extension and its own
       # process; chat doesn't use it.
       BROADCAST_CONNECTION: log
@@ -61,7 +63,34 @@ services:
       retries: 60
       start_period: 60s
 
+  # Self-hosted push to the phone (profile: push). The F-Droid ntfy app
+  # subscribes to it directly, with no Firebase in between. Anonymous access is
+  # denied; create a user and a token once (see README, "Push to the phone").
+  # Bound to loopback: reach it from the phone with `tailscale serve`.
+  ntfy:
+    profiles: [push]
+    image: binwiederhier/ntfy:v2.37.2
+    container_name: skynet-ntfy
+    command: serve
+    restart: unless-stopped
+    environment:
+      NTFY_BASE_URL: ${NTFY_PUBLIC_URL:-http://localhost:2586}
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_AUTH_FILE: /var/lib/ntfy/auth.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_ENABLE_LOGIN: "true"
+    ports:
+      - "127.0.0.1:${NTFY_PORT:-2586}:80"
+    volumes:
+      - skynet-ntfy-data:/var/lib/ntfy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --tries=1 -O - http://localhost:80/v1/health | grep -q '\"healthy\":true'"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
 volumes:
+  skynet-ntfy-data:
   skynet-mysql-data:
   skynet-app-vendor:
   skynet-app-node-modules:
