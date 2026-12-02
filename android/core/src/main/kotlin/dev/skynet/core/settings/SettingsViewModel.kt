@@ -10,6 +10,7 @@ import dev.skynet.core.chat.ChatViewModel
 import dev.skynet.core.net.GoogleAccountInfo
 import dev.skynet.core.net.Integration
 import dev.skynet.core.net.OwntracksStatus
+import dev.skynet.core.net.PreapprovalConfirmation
 import dev.skynet.core.net.SettingsApi
 import dev.skynet.core.net.SkynetClient
 import dev.skynet.core.net.ToolSetting
@@ -30,6 +31,8 @@ data class SettingsUiState(
     val tools: List<ToolSetting> = emptyList(),
     val owntracks: OwntracksStatus? = null,
     val integrations: List<Integration> = emptyList(),
+    /** A pre-approval the owner still has to confirm (push or PC). */
+    val confirmation: PreapprovalConfirmation? = null,
     /** Which account is resyncing, to show progress on it. */
     val syncing: Int? = null,
     val error: ChatError? = null,
@@ -108,8 +111,21 @@ class SettingsViewModel(private val api: SettingsApi) : ViewModel() {
         viewModelScope.launch { guarded { _state.update { it.copy(tools = api.updateTool(name, enabled = enabled).tools) } } }
     }
 
+    /**
+     * Turning a pre-approval off applies at once; turning it on only asks: the
+     * owner confirms from the notification or on the PC, then [refresh] shows it.
+     */
     fun setToolPreapproved(name: String, preapproved: Boolean) {
-        viewModelScope.launch { guarded { _state.update { it.copy(tools = api.updateTool(name, preapproved = preapproved).tools) } } }
+        viewModelScope.launch {
+            guarded {
+                val response = api.updateTool(name, preapproved = preapproved)
+                _state.update { it.copy(tools = response.tools, confirmation = response.confirmation) }
+            }
+        }
+    }
+
+    fun dismissConfirmation() {
+        _state.update { it.copy(confirmation = null) }
     }
 
     fun openLink(link: String) {

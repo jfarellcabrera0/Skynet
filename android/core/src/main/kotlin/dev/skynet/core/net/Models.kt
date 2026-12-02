@@ -158,8 +158,15 @@ data class ToolSetting(
     @SerialName("preapproved_in_env") val preapprovedInEnv: Boolean = false,
 )
 
+/** A pre-approval waiting for its second confirmation: `push` (the notification) or `pc` (php artisan tool:preapprove). */
 @Serializable
-data class ToolSettingsResponse(val tools: List<ToolSetting> = emptyList())
+data class PreapprovalConfirmation(val tool: String, val via: String)
+
+@Serializable
+data class ToolSettingsResponse(
+    val tools: List<ToolSetting> = emptyList(),
+    val confirmation: PreapprovalConfirmation? = null,
+)
 
 @Serializable
 data class OwntracksStatus(

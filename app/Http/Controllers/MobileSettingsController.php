@@ -8,6 +8,7 @@ use App\Models\GoogleToken;
 use App\Models\LocationPoint;
 use App\Models\Place;
 use App\Models\Visit;
+use App\Settings\PreapprovalRequests;
 use App\Settings\ToolSettings;
 use App\Tools\Contracts\Tool;
 use App\Tools\ToolRegistry;
@@ -44,7 +45,7 @@ class MobileSettingsController extends Controller
         ]);
     }
 
-    public function updateTool(Request $request, string $name, ToolRegistry $registry, ToolSettings $settings): JsonResponse
+    public function updateTool(Request $request, string $name, ToolRegistry $registry, ToolSettings $settings, PreapprovalRequests $requests): JsonResponse
     {
         if (! $registry->has($name)) {
             return response()->json(['error' => 'unknown_tool'], 404);
@@ -64,10 +65,29 @@ class MobileSettingsController extends Controller
             if (ApprovalGate::effectOf($registry->get($name)) !== Effect::External) {
                 return response()->json(['error' => 'not_external'], 422);
             }
-            $settings->setPreapproved($name, (bool) $validated['preapproved']);
+
+            if (! $validated['preapproved']) {
+                $settings->setPreapproved($name, false);
+            } else {
+                // Switching the gate off needs a second confirmation (PreapprovalRequests).
+                $confirmVia = $requests->request($name);
+                $tools = $this->tools($registry, $settings)->getData(true);
+
+                return response()->json([...$tools, 'confirmation' => ['tool' => $name, 'via' => $confirmVia]], 202);
+            }
         }
 
         return $this->tools($registry, $settings);
+    }
+
+    /** The Allow / No buttons of a pre-approval push; the one-time token is the credential. */
+    public function decidePreapproval(string $token, string $decision, PreapprovalRequests $requests): JsonResponse
+    {
+        $tool = $requests->decide($token, $decision === 'approve');
+
+        return $tool === null
+            ? response()->json(['error' => 'not_found'], 404)
+            : response()->json(['tool' => $tool, 'preapproved' => $decision === 'approve']);
     }
 
     public function owntracks(): JsonResponse

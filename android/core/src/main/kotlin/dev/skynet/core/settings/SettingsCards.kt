@@ -39,6 +39,7 @@ import dev.skynet.core.R
 import dev.skynet.core.net.GoogleAccountInfo
 import dev.skynet.core.net.Integration
 import dev.skynet.core.net.OwntracksStatus
+import dev.skynet.core.net.PreapprovalConfirmation
 import dev.skynet.core.net.ToolSetting
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -143,9 +144,27 @@ private fun ColorDot(hex: String) {
 
 /** Switch tools off everywhere, and let external ones run without asking. */
 @Composable
-fun ToolsCard(tools: List<ToolSetting>, onEnabled: (String, Boolean) -> Unit, onPreapproved: (String, Boolean) -> Unit) {
+fun ToolsCard(
+    tools: List<ToolSetting>,
+    onEnabled: (String, Boolean) -> Unit,
+    onPreapproved: (String, Boolean) -> Unit,
+    confirmation: PreapprovalConfirmation? = null,
+    onDismissConfirmation: () -> Unit = {},
+) {
     Section(stringResource(R.string.settings_tools_title)) {
         Text(stringResource(R.string.settings_tools_explainer), style = MaterialTheme.typography.bodySmall)
+        confirmation?.let { pending ->
+            Card(colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(
+                        if (pending.via == "push") stringResource(R.string.settings_tools_confirm_push, pending.tool)
+                        else stringResource(R.string.settings_tools_confirm_pc, pending.tool),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    TextButton(onClick = onDismissConfirmation) { Text(stringResource(R.string.settings_tools_confirm_ok)) }
+                }
+            }
+        }
         tools.forEach { tool ->
             HorizontalDivider()
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -6,10 +6,12 @@ use App\Models\Device;
 use App\Models\User;
 use App\Services\Devices\DevicePairingService;
 use App\Services\Ollama\EmbeddingProvider;
+use App\Services\Push\PushChannel;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\Support\FakeEmbeddingProvider;
+use Tests\Support\FakePushChannel;
 
 /**
  * Ajustes from the phone: tool switches and pre-approvals, OwnTracks setup,
@@ -50,17 +52,56 @@ it('never offers a switched-off tool to the brain and refuses a call to it', fun
     });
 });
 
-it('pre-approves external tools only, on top of the .env entries', function () {
-    config(['approvals.preapproved' => 'otra_cosa']);
+it('asks for a second confirmation before pre-approving, through a push', function () {
+    $push = new FakePushChannel;
+    $this->app->instance(PushChannel::class, $push);
+    config(['push.driver' => 'ntfy', 'approvals.public_url' => 'https://pc.tailnet.ts.net:8445', 'approvals.preapproved' => 'otra_cosa']);
+
+    // A device token alone doesn't switch the approval gate off.
+    $this->patchJson('/mobile/settings/tools/crear_evento', ['preapproved' => true], $this->auth)
+        ->assertStatus(202)
+        ->assertJsonPath('confirmation', ['tool' => 'crear_evento', 'via' => 'push']);
     expect(Preapprovals::allows('crear_evento', ['calendario' => 'primary']))->toBeFalse();
 
-    $this->patchJson('/mobile/settings/tools/crear_evento', ['preapproved' => true], $this->auth)->assertOk();
+    $approve = $push->sent[0]->actions[0]['url'];
+    expect($approve)->toStartWith('https://pc.tailnet.ts.net:8445/approvals/preapproval/');
+
+    $this->postJson(Str::after($approve, '8445'))->assertOk()->assertJsonPath('preapproved', true);
     expect(Preapprovals::allows('crear_evento', ['calendario' => 'primary']))->toBeTrue()
         ->and(Preapprovals::allows('otra_cosa', []))->toBeTrue();
 
-    $this->patchJson('/mobile/settings/tools/crear_evento', ['preapproved' => false], $this->auth)->assertOk();
+    // The button works once.
+    $this->postJson(Str::after($approve, '8445'))->assertNotFound();
+});
+
+it('lets the No button refuse, and turning a pre-approval off needs no confirmation', function () {
+    $push = new FakePushChannel;
+    $this->app->instance(PushChannel::class, $push);
+    config(['push.driver' => 'ntfy', 'approvals.public_url' => 'https://pc.tailnet.ts.net:8445']);
+
+    $this->patchJson('/mobile/settings/tools/crear_evento', ['preapproved' => true], $this->auth)->assertStatus(202);
+    $this->postJson(Str::after($push->sent[0]->actions[1]['url'], '8445'))->assertOk()->assertJsonPath('preapproved', false);
     expect(Preapprovals::allows('crear_evento', []))->toBeFalse();
 
+    $this->artisan('tool:preapprove', ['tool' => 'crear_evento'])->assertSuccessful();
+    expect(Preapprovals::allows('crear_evento', []))->toBeTrue();
+
+    $this->patchJson('/mobile/settings/tools/crear_evento', ['preapproved' => false], $this->auth)->assertOk();
+    expect(Preapprovals::allows('crear_evento', []))->toBeFalse();
+});
+
+it('falls back to confirming on the PC when push is off', function () {
+    config(['push.driver' => 'null']);
+
+    $this->patchJson('/mobile/settings/tools/crear_evento', ['preapproved' => true], $this->auth)
+        ->assertStatus(202)
+        ->assertJsonPath('confirmation.via', 'pc');
+
+    $this->artisan('tool:preapprove', ['tool' => 'buscar_notas'])->assertFailed();
+    $this->artisan('tool:preapprove', ['tool' => 'crear_evento', '--revoke' => true])->assertSuccessful();
+});
+
+it('pre-approves external tools only', function () {
     $this->patchJson('/mobile/settings/tools/buscar_notas', ['preapproved' => true], $this->auth)
         ->assertUnprocessable()
         ->assertJsonPath('error', 'not_external');

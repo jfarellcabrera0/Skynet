@@ -82,4 +82,7 @@
     <string name="settings_integrations_title">Integraciones del PC</string>
     <string name="settings_integrations_open">Abrir</string>
     <string name="settings_app_missing">No hay ninguna app para abrir esto.</string>
+    <string name="settings_tools_confirm_push">Para que «%1$s» actúe sin preguntar, confírmalo en la notificación que te acaba de llegar. Así nadie puede desactivar los permisos solo con el token de este móvil.</string>
+    <string name="settings_tools_confirm_pc">Para que «%1$s» actúe sin preguntar, confírmalo en el PC con «php artisan tool:preapprove %1$s».</string>
+    <string name="settings_tools_confirm_ok">Entendido</string>
 </resources>

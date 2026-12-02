@@ -8,6 +8,7 @@ import dev.skynet.core.net.GoogleLinkResponse
 import dev.skynet.core.net.Integration
 import dev.skynet.core.net.IntegrationsResponse
 import dev.skynet.core.net.OwntracksStatus
+import dev.skynet.core.net.PreapprovalConfirmation
 import dev.skynet.core.net.SettingsApi
 import dev.skynet.core.net.SkynetApiException
 import dev.skynet.core.net.ToolSetting
@@ -56,6 +57,8 @@ class SettingsViewModelTest {
         override suspend fun tools() = ToolSettingsResponse(tools)
         override suspend fun updateTool(name: String, enabled: Boolean?, preapproved: Boolean?): ToolSettingsResponse {
             calls += "tool:$name:$enabled:$preapproved"
+            // Like the server: turning a pre-approval on only asks for confirmation.
+            if (preapproved == true) return ToolSettingsResponse(tools, PreapprovalConfirmation(name, "push"))
             tools = tools.map { if (it.name == name) it.copy(enabled = enabled ?: it.enabled, preapproved = preapproved ?: it.preapproved) else it }
             return ToolSettingsResponse(tools)
         }
@@ -130,6 +133,11 @@ class SettingsViewModelTest {
 
         assertEquals(listOf("tool:crear_evento:null:true", "tool:crear_evento:false:null"), api.calls)
         assertFalse(vm.state.value.tools.single().enabled)
-        assertTrue(vm.state.value.tools.single().preapproved)
+        // Not pre-approved yet: it waits for the push confirmation.
+        assertFalse(vm.state.value.tools.single().preapproved)
+        assertEquals(PreapprovalConfirmation("crear_evento", "push"), vm.state.value.confirmation)
+
+        vm.dismissConfirmation()
+        assertEquals(null, vm.state.value.confirmation)
     }
 }

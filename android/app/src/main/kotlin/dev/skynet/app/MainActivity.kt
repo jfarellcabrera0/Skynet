@@ -213,7 +213,13 @@ private fun SettingsTab(session: SessionState.Paired, onRefresh: () -> Unit, onU
         )
         VoiceSettingsCard()
         OwntracksCard(state.owntracks, onOpen = settings::openLink)
-        ToolsCard(state.tools, onEnabled = settings::setToolEnabled, onPreapproved = settings::setToolPreapproved)
+        ToolsCard(
+            state.tools,
+            onEnabled = settings::setToolEnabled,
+            onPreapproved = settings::setToolPreapproved,
+            confirmation = state.confirmation,
+            onDismissConfirmation = settings::dismissConfirmation,
+        )
         IntegrationsCard(state.integrations, onOpen = settings::openLink)
     }
 }

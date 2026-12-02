@@ -52,6 +52,12 @@ Route::post('/approvals/{token}/{decision}', [ApprovalController::class, 'decide
 
 // "No me sirve" button on pushes. Under /approvals so it shares the one path
 // already exposed to the phone; the one-time token is the credential.
+// Allow / No on the push that confirms a pre-approval asked from the phone.
+// Under /approvals so it shares the path already exposed to the phone.
+Route::post('/approvals/preapproval/{token}/{decision}', [MobileSettingsController::class, 'decidePreapproval'])
+    ->where(['token' => '[A-Za-z0-9]{48}', 'decision' => 'approve|reject'])
+    ->name('approvals.preapproval');
+
 Route::post('/approvals/feedback/{token}', [PushFeedbackController::class, 'notUseful'])
     ->where('token', '[A-Za-z0-9]{48}')
     ->name('push.feedback');
