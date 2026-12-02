@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Approvals\ApprovalGate;
+use App\Models\Workflow;
 use App\Observations\CollectorRegistry;
 use App\Observations\Collectors\CalendarCollector;
 use App\Observations\Collectors\ConversationCollector;
@@ -51,6 +52,7 @@ use App\Tools\Dummy\CalculateSum;
 use App\Tools\Dummy\GetCurrentTime;
 use App\Tools\Dummy\GetWeatherMock;
 use App\Tools\ExtraerTrackingAmazon;
+use App\Tools\GuardarFlujo;
 use App\Tools\GuardarNota;
 use App\Tools\LeerCorreo;
 use App\Tools\ListarEventosCalendario;
@@ -61,6 +63,7 @@ use App\Tools\ToolRegistry;
 use App\Transit\NullTripPlanner;
 use App\Transit\OtpTripPlanner;
 use App\Transit\TripPlanner;
+use App\Workflows\WorkflowTool;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -94,6 +97,21 @@ class AppServiceProvider extends ServiceProvider
             $registry->register($this->app->make(CrearEvento::class));
             $registry->register($this->app->make(ConfirmarAccion::class));
             $registry->register($this->app->make(PlanificarRuta::class));
+            $registry->register($this->app->make(GuardarFlujo::class));
+
+            // Saved workflows, each one a tool (most used first, capped so the
+            // tool list stays small for the local model).
+            try {
+                $workflows = Workflow::query()->where('status', Workflow::ACTIVE)
+                    ->orderByDesc('runs')->orderByDesc('id')
+                    ->limit((int) config('workflows.max_tools', 8))->get();
+
+                foreach ($workflows as $workflow) {
+                    $registry->register(new WorkflowTool($workflow));
+                }
+            } catch (\Throwable) {
+                // No database yet (fresh install, before migrations).
+            }
 
             return $registry;
         });
