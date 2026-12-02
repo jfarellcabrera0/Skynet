@@ -47,6 +47,12 @@
         <env name="NOTES_EXTRA_VAULTS" value=""/>
         <env name="DAILY_NOTE_SUMMARY" value="false"/>
         <env name="PUSH_QUIET_HOURS" value=""/>
+        <env name="NOMINATIM_BASE_URL" value=""/>
+        <env name="OTP_BASE_URL" value=""/>
+        <env name="APPROVALS_PUBLIC_URL" value=""/>
+        <env name="APPROVALS_PREAPPROVED" value=""/>
+        <env name="CALENDAR_WRITABLE_IDS" value="primary"/>
+        <env name="OWNTRACKS_PASSWORD" value=""/>
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
