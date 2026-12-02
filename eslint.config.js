@@ -88,6 +88,7 @@ export default defineConfigWithVueTs(
             'resources/js/routes/**',
             'resources/js/wayfinder/**',
             'tools/model-lab/**', // own toolchain and checks (see its package.json)
+            'android/**', // Kotlin; Gradle writes JS test reports under build/
         ],
     },
     prettier, // Turn off all rules that might conflict with Prettier

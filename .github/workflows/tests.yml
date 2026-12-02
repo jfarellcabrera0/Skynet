@@ -31,8 +31,15 @@ jobs:
         with:
           node-version: '22'
 
+      # CI has no MySQL: setup migrates a SQLite file instead (the tests run
+      # every migration on SQLite too). Step env wins over .env.
       - name: Setup Application
-        run: composer setup
+        env:
+          DB_CONNECTION: sqlite
+          DB_DATABASE: ${{ github.workspace }}/database/ci.sqlite
+        run: |
+          touch database/ci.sqlite
+          composer setup
 
       - name: Run CI Checks
         run: composer ci:check

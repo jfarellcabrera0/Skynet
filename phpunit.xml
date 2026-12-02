@@ -24,38 +24,45 @@
         </include>
     </source>
     <php>
-        <env name="APP_ENV" value="testing"/>
-        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BRAIN_DRIVER" value="ollama"/>
-        <env name="BROADCAST_CONNECTION" value="reverb"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="sqlite"/>
-        <env name="DB_DATABASE" value=":memory:"/>
-        <env name="DB_URL" value=""/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
-        <env name="PROHIBIT_DESTRUCTIVE_DB_COMMANDS" value="false"/>
+        <!-- <server force="true">, not <env>: Laravel reads $_SERVER first, where
+             the process environment lives, and <env> neither overrides an
+             existing variable nor writes $_SERVER. The skynet-app container
+             sets DB_CONNECTION=mysql, BROADCAST_CONNECTION=log and service
+             URLs, which otherwise leak into tests. -->
+        <server name="APP_ENV" value="testing" force="true"/>
+        <server name="APP_MAINTENANCE_DRIVER" value="file" force="true"/>
+        <server name="BCRYPT_ROUNDS" value="4" force="true"/>
+        <server name="BRAIN_DRIVER" value="ollama" force="true"/>
+        <server name="BROADCAST_CONNECTION" value="reverb" force="true"/>
+        <server name="CACHE_STORE" value="array" force="true"/>
+        <server name="DB_CONNECTION" value="sqlite" force="true"/>
+        <server name="DB_DATABASE" value=":memory:" force="true"/>
+        <server name="DB_URL" value="" force="true"/>
+        <server name="MAIL_MAILER" value="array" force="true"/>
+        <server name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <server name="SESSION_DRIVER" value="array" force="true"/>
+        <server name="PROHIBIT_DESTRUCTIVE_DB_COMMANDS" value="false" force="true"/>
         <!-- Pin settings a dev .env changes, so tests never depend on it. -->
-        <env name="ASSISTANT_TIMEZONE" value="America/Argentina/Buenos_Aires"/>
-        <env name="PUSH_DRIVER" value="null"/>
-        <env name="REMINDERS_CLASSIFIER" value="rules"/>
-        <env name="TOOL_ROUTING" value="false"/>
+        <server name="ASSISTANT_TIMEZONE" value="America/Argentina/Buenos_Aires" force="true"/>
+        <server name="PUSH_DRIVER" value="null" force="true"/>
+        <server name="REMINDERS_CLASSIFIER" value="rules" force="true"/>
+        <server name="TOOL_ROUTING" value="false" force="true"/>
         <!-- Never the real vaults: tests point them at temp dirs themselves. -->
-        <env name="NOTES_VAULT_PATH" value="storage/framework/testing/no_main_vault"/>
-        <env name="SKYNET_VAULT_PATH" value="storage/framework/testing/no_skynet_vault"/>
-        <env name="NOTES_EXTRA_VAULTS" value=""/>
-        <env name="DAILY_NOTE_SUMMARY" value="false"/>
-        <env name="PUSH_QUIET_HOURS" value=""/>
-        <env name="NOMINATIM_BASE_URL" value=""/>
-        <env name="OTP_BASE_URL" value=""/>
-        <env name="APPROVALS_PUBLIC_URL" value=""/>
-        <env name="APPROVALS_PREAPPROVED" value=""/>
-        <env name="CALENDAR_WRITABLE_IDS" value="primary"/>
-        <env name="OWNTRACKS_PASSWORD" value=""/>
-        <env name="PULSE_ENABLED" value="false"/>
-        <env name="TELESCOPE_ENABLED" value="false"/>
-        <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <server name="NOTES_VAULT_PATH" value="storage/framework/testing/no_main_vault" force="true"/>
+        <server name="SKYNET_VAULT_PATH" value="storage/framework/testing/no_skynet_vault" force="true"/>
+        <server name="NOTES_EXTRA_VAULTS" value="" force="true"/>
+        <server name="DAILY_NOTE_SUMMARY" value="false" force="true"/>
+        <server name="PUSH_QUIET_HOURS" value="" force="true"/>
+        <server name="NOMINATIM_BASE_URL" value="" force="true"/>
+        <server name="OTP_BASE_URL" value="" force="true"/>
+        <server name="OPENCODE_BASE_URL" value="http://127.0.0.1:4096" force="true"/>
+        <server name="OPENCODE_SERVER_PASSWORD" value="" force="true"/>
+        <server name="APPROVALS_PUBLIC_URL" value="" force="true"/>
+        <server name="APPROVALS_PREAPPROVED" value="" force="true"/>
+        <server name="CALENDAR_WRITABLE_IDS" value="primary" force="true"/>
+        <server name="OWNTRACKS_PASSWORD" value="" force="true"/>
+        <server name="PULSE_ENABLED" value="false" force="true"/>
+        <server name="TELESCOPE_ENABLED" value="false" force="true"/>
+        <server name="NIGHTWATCH_ENABLED" value="false" force="true"/>
     </php>
 </phpunit>

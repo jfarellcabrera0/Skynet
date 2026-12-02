@@ -73,19 +73,18 @@ class ConversationService
      */
     public function recent(Conversation $conversation, int $limit = 10): array
     {
-        return $conversation->messages()
+        return array_values($conversation->messages()
             ->orderBy('created_at', 'desc')
             ->orderBy('id', 'desc')
             ->take($limit)
             ->get()
             ->reverse()
-            ->values()
             ->map(fn (Message $message): array => [
                 'role' => $message->role,
                 'content' => $message->content,
                 'tool_trace' => $message->tool_trace,
             ])
-            ->all();
+            ->all());
     }
 
     /**

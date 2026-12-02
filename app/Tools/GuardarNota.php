@@ -205,6 +205,11 @@ class GuardarNota implements DeclaresEffect, DescribesOutput, HasExampleArgument
      * True when the deepest existing ancestor of $path resolves (following
      * symlinks) to a directory strictly inside $root, i.e. realpath is a child
      * of the vault root.
+     *
+     * Impure: it reads the filesystem, so the check after creating the
+     * directories can differ from the one before.
+     *
+     * @phpstan-impure
      */
     private function resolvesWithinRoot(string $root, string $path): bool
     {
