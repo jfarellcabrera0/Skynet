@@ -122,12 +122,12 @@ export async function systemSnapshot(): Promise<SystemSnapshot> {
     };
 }
 
-async function probe(name: ServiceName, model: (body: any) => string | null): Promise<ServiceHealth> {
+async function probe(name: ServiceName, model: (body: any) => string | null, path = '/health'): Promise<ServiceHealth> {
     const url = config.services[name];
     const started = performance.now();
 
     try {
-        const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(3000) });
+        const res = await fetch(`${url}${path}`, { signal: AbortSignal.timeout(3000) });
         const latencyMs = performance.now() - started;
         const text = await res.text();
         let body: any = text;
@@ -176,6 +176,7 @@ export async function servicesHealth(): Promise<ServiceHealth[]> {
         probe('tts', () => null),
         probe('tts-python', (b) => b?.model ?? null),
         probe('decision', (b) => (b?.models ? Object.keys(b.models).join(', ') : (b?.status ?? null))),
+        probe('app', () => 'skynet', '/up'),
     ]);
 
     await Promise.all(

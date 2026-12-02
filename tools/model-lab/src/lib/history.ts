@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue';
 
-export type RunKind = 'brain' | 'stt' | 'tts' | 'decision' | 'pipeline';
+export type RunKind = 'chat' | 'brain' | 'stt' | 'tts' | 'decision' | 'pipeline';
 
 export interface Run {
     id: string;

@@ -51,9 +51,12 @@ it('transcribes audio and sends the transcript to the brain', function () {
         ->assertJsonPath('input', 'audio')
         ->assertJsonPath('transcript', '¿Qué tengo mañana?')
         ->assertJsonPath('reply', 'Mañana tienes una reunión a las diez.')
-        ->assertJsonPath('history.0.content', '¿Qué tengo mañana?');
+        ->assertJsonPath('history.0.content', '¿Qué tengo mañana?')
+        ->assertJsonPath('metrics.brain_calls', 1);
 
-    expect($this->stt->calls)->toHaveCount(1)
+    expect($response->json('timings.stt_ms'))->toBeNumeric()
+        ->and($response->json('timings.total_ms'))->toBeGreaterThanOrEqual($response->json('timings.stt_ms'))
+        ->and($this->stt->calls)->toHaveCount(1)
         ->and($this->stt->calls[0]['filename'])->toBe('turn.webm');
 
     Http::assertSent(fn ($request) => collect($request['messages'])->last()['content'] === '¿Qué tengo mañana?');

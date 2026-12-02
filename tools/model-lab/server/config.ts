@@ -13,6 +13,8 @@ export const config = {
         tts: env('TTS_URL', 'http://tts:8080'),
         'tts-python': env('TTS_PY_URL', 'http://tts-python:8080'),
         decision: env('DECISION_URL', 'http://decision:8000'),
+        // The Skynet Laravel app (host or the root compose `app` container).
+        app: env('SKYNET_APP_URL', 'http://host.docker.internal:8000'),
     } satisfies Record<ServiceName, string>,
     /** Model labels for services whose server does not report the model file. */
     labels: {

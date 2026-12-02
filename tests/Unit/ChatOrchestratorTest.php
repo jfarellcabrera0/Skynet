@@ -63,7 +63,10 @@ it('executes one tool call and feeds the result back for the final reply', funct
         ->and($result->toolCalls)->toHaveCount(1)
         ->and($result->toolCalls[0]['name'])->toBe('calculate_sum')
         ->and($result->toolCalls[0]['arguments'])->toBe(['a' => 2, 'b' => 3])
-        ->and($result->toolCalls[0]['result']['sum'])->toBe(5.0);
+        ->and($result->toolCalls[0]['result']['sum'])->toBe(5.0)
+        ->and($result->toolCalls[0]['duration_ms'])->toBeFloat()
+        ->and($result->metrics['brain_calls'])->toBe(2)
+        ->and($result->metrics['tools_ms'])->toBe($result->toolCalls[0]['duration_ms']);
 
     // Second request must carry the assistant call + role:tool result.
     Http::assertSentInOrder([

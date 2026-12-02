@@ -40,14 +40,18 @@ class ChatController extends Controller
 
         $audio = $request->file('audio');
         $transcript = null;
+        $sttMs = null;
+        $startedAt = hrtime(true);
 
         if ($audio instanceof UploadedFile && ! filled($validated['message'] ?? null)) {
             try {
+                $sttStarted = hrtime(true);
                 $transcript = $stt->transcribe(
                     (string) $audio->get(),
                     $audio->getClientOriginalName() ?: 'audio.webm',
                     $validated['language'] ?? null,
                 )->text;
+                $sttMs = round((hrtime(true) - $sttStarted) / 1e6, 1);
             } catch (SpeechServiceException $e) {
                 return response()->json([
                     'error' => 'stt_unreachable',
@@ -88,6 +92,10 @@ class ChatController extends Controller
             ...$result->toArray(),
             'input' => $transcript !== null ? 'audio' : 'text',
             'transcript' => $transcript,
+            'timings' => [
+                'stt_ms' => $sttMs,
+                'total_ms' => round((hrtime(true) - $startedAt) / 1e6, 1),
+            ],
         ]);
     }
 

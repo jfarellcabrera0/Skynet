@@ -27,7 +27,7 @@ function fmt(key: string, v: number | null): string {
             <div class="shrink" style="width: 140px">
                 <select v-model="filter">
                     <option value="all">all</option>
-                    <option v-for="k in ['brain', 'stt', 'tts', 'decision', 'pipeline']" :key="k" :value="k">{{ k }}</option>
+                    <option v-for="k in ['chat', 'brain', 'stt', 'tts', 'decision', 'pipeline']" :key="k" :value="k">{{ k }}</option>
                 </select>
             </div>
             <span />
@@ -119,7 +119,8 @@ th {
     color: var(--decision);
 }
 
-.kind.pipeline {
+.kind.pipeline,
+.kind.chat {
     color: var(--accent);
 }
 </style>
