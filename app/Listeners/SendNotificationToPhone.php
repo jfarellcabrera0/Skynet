@@ -3,10 +3,8 @@
 namespace App\Listeners;
 
 use App\Events\NotificationCreated;
-use App\Models\Notification;
-use App\Services\Push\PushChannel;
+use App\Services\Push\PhonePusher;
 use App\Services\Push\PushDeliveryException;
-use App\Services\Push\PushMessage;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Support\Facades\Log;
@@ -25,7 +23,7 @@ class SendNotificationToPhone implements ShouldQueue
     /** Seconds before each retry. */
     private const BACKOFF = [30, 120];
 
-    public function __construct(private readonly PushChannel $push) {}
+    public function __construct(private readonly PhonePusher $pusher) {}
 
     /**
      * Skip the queue entirely when push is off.
@@ -37,23 +35,10 @@ class SendNotificationToPhone implements ShouldQueue
 
     public function handle(NotificationCreated $event): void
     {
-        $type = Notification::query()->whereKey($event->payload['id'])->value('type');
-
-        $message = new PushMessage(
-            title: $event->payload['title'],
-            body: $event->payload['body'],
-            priority: in_array($type, ['calendar_event', 'leave_alert'], true) ? PushMessage::PRIORITY_HIGH : PushMessage::PRIORITY_DEFAULT,
-            tags: match ($type) {
-                'calendar_event' => ['calendar'],
-                'package_update' => ['package'],
-                'event_reminder' => ['bell'],
-                'leave_alert' => ['runner'],
-                default => [],
-            },
-        );
-
         try {
-            $this->push->send($message);
+            // Quiet hours, the daily cap and feedback-lowered priority live in
+            // the pusher.
+            $this->pusher->deliver($event->payload['id'], $event->payload['title'], $event->payload['body']);
         } catch (PushDeliveryException $e) {
             $attempt = $this->attempts();
 
