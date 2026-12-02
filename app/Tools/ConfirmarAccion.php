@@ -6,6 +6,7 @@ use App\Approvals\ApprovalGate;
 use App\Approvals\Effect;
 use App\Models\PendingAction;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
@@ -22,7 +23,7 @@ use InvalidArgumentException;
  *    approve an older request the owner isn't looking at.
  * Rejecting is always allowed. The phone buttons are the other way to approve.
  */
-class ConfirmarAccion implements DeclaresEffect, Routable, Tool
+class ConfirmarAccion implements DeclaresEffect, DescribesOutput, Routable, Tool
 {
     public function __construct(private readonly ApprovalGate $gate) {}
 
@@ -35,6 +36,11 @@ class ConfirmarAccion implements DeclaresEffect, Routable, Tool
     public function routes(): array
     {
         return ['auto.aprobacion_pendiente'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::any('El resultado de la acción aprobada, o su estado');
     }
 
     public function description(): string

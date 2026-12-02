@@ -3,12 +3,14 @@
 namespace App\Tools;
 
 use App\Services\Web\WebKnowledgeReader;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
 
-class BuscarWeb implements HasExampleArguments, Routable, Tool
+class BuscarWeb implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public const MAX_QUERY_LENGTH = 200;
 
@@ -25,6 +27,16 @@ class BuscarWeb implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['conocimiento.web'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['title' => Schema::string(), 'abstract' => Schema::string(), 'url' => Schema::string()]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Buscar en internet: '.(is_string($args['consulta'] ?? null) ? $args['consulta'] : '');
     }
 
     public function description(): string

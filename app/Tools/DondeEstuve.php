@@ -8,6 +8,8 @@ use App\Models\Place;
 use App\Models\Trip;
 use App\Models\User;
 use App\Models\Visit;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -19,7 +21,7 @@ use InvalidArgumentException;
  * trips between two local dates, plus where the phone is now when the range
  * includes today.
  */
-class DondeEstuve implements HasExampleArguments, Routable, Tool
+class DondeEstuve implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function name(): string
     {
@@ -30,6 +32,33 @@ class DondeEstuve implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['lugares.historial', 'lugares.nombrar'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'visitas' => Schema::list(Schema::object([
+                'lugar' => Schema::string(),
+                'lugar_id' => Schema::integer('Id del lugar, para nombrar_lugar'),
+                'llegada' => Schema::string(),
+                'salida' => Schema::string(),
+                'minutos' => Schema::integer(),
+            ])),
+            'trayectos' => Schema::list(Schema::object([
+                'de' => Schema::string(),
+                'a' => Schema::string(),
+                'salida' => Schema::string(),
+                'llegada' => Schema::string(),
+                'minutos' => Schema::integer(),
+            ])),
+            'ahora' => Schema::any('Dónde está ahora, si el periodo llega a hoy'),
+            'nota' => Schema::string(),
+        ], ['visitas', 'trayectos']);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Ver dónde estuviste del '.(is_string($args['desde'] ?? null) ? $args['desde'] : '').' al '.(is_string($args['hasta'] ?? null) ? $args['hasta'] : (is_string($args['desde'] ?? null) ? $args['desde'] : ''));
     }
 
     public function description(): string

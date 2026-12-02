@@ -5,6 +5,8 @@ namespace App\Tools;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -16,7 +18,7 @@ use InvalidArgumentException;
  * rewritten (D3): wrapping in quotes would break from:/newer_than: operators,
  * and the API call is read-only so there is no injection write-vector.
  */
-class BuscarCorreos implements HasExampleArguments, Routable, Tool
+class BuscarCorreos implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public const DEFAULT_MAX_RESULTS = 10;
 
@@ -36,6 +38,22 @@ class BuscarCorreos implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['correo.leer', 'correo.pedidos'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['messages' => Schema::list(Schema::object([
+            'id' => Schema::string('Id del email, para leer_correo o extraer_tracking_amazon'),
+            'subject' => Schema::string(),
+            'from' => Schema::string(),
+            'snippet' => Schema::string(),
+            'date' => Schema::string(nullable: true),
+        ]))]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Buscar emails: '.(is_string($args['query'] ?? null) ? $args['query'] : '');
     }
 
     public function description(): string

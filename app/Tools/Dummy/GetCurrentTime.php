@@ -2,10 +2,13 @@
 
 namespace App\Tools\Dummy;
 
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
+use App\Tools\Schema;
 
-class GetCurrentTime implements Routable, Tool
+class GetCurrentTime implements DescribesCall, DescribesOutput, Routable, Tool
 {
     public function name(): string
     {
@@ -16,6 +19,16 @@ class GetCurrentTime implements Routable, Tool
     public function routes(): array
     {
         return ['dev.hora'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['iso_datetime' => Schema::string()]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Ver la hora actual';
     }
 
     public function description(): string

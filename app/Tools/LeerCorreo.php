@@ -5,6 +5,8 @@ namespace App\Tools;
 use App\Services\Gmail\GmailMessagesReader;
 use App\Services\Google\GoogleApiException;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
 use InvalidArgumentException;
@@ -14,7 +16,7 @@ use InvalidArgumentException;
  * single message via the GmailMessagesReader seam. The model never passes
  * body text — it passes only the opaque id obtained from buscar_correos.
  */
-class LeerCorreo implements Routable, Tool
+class LeerCorreo implements DescribesCall, DescribesOutput, Routable, Tool
 {
     public function __construct(private readonly GmailMessagesReader $reader) {}
 
@@ -27,6 +29,16 @@ class LeerCorreo implements Routable, Tool
     public function routes(): array
     {
         return ['correo.leer'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['body' => Schema::string('Texto del email')]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Leer un email';
     }
 
     public function description(): string

@@ -4,6 +4,8 @@ namespace App\Tools;
 
 use App\Services\Google\CalendarEventsReader;
 use App\Services\Google\GoogleTokenRefreshException;
+use App\Tools\Contracts\DescribesCall;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -15,7 +17,7 @@ use InvalidArgumentException;
  * through the CalendarEventsReader seam. A failed token refresh becomes a
  * structured google_not_connected error so the model can ask for a reconnect.
  */
-class ListarEventosCalendario implements HasExampleArguments, Routable, Tool
+class ListarEventosCalendario implements DescribesCall, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     private const MAX_EVENTS = 10;
 
@@ -30,6 +32,22 @@ class ListarEventosCalendario implements HasExampleArguments, Routable, Tool
     public function routes(): array
     {
         return ['agenda.consultar', 'agenda.crear'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object(['events' => Schema::list(Schema::object([
+            'title' => Schema::string(),
+            'start' => Schema::string(nullable: true),
+            'end' => Schema::string(nullable: true),
+            'all_day' => Schema::boolean(),
+            'location' => Schema::string(nullable: true),
+        ]))]);
+    }
+
+    public function describe(array $args): string
+    {
+        return 'Ver tu calendario del '.mb_substr(is_string($args['desde'] ?? null) ? $args['desde'] : '', 0, 16).' al '.mb_substr(is_string($args['hasta'] ?? null) ? $args['hasta'] : '', 0, 16);
     }
 
     public function description(): string

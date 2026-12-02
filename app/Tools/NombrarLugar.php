@@ -9,6 +9,7 @@ use App\Models\Place;
 use App\Models\User;
 use App\Models\Visit;
 use App\Tools\Contracts\DeclaresEffect;
+use App\Tools\Contracts\DescribesOutput;
 use App\Tools\Contracts\HasExampleArguments;
 use App\Tools\Contracts\Routable;
 use App\Tools\Contracts\Tool;
@@ -19,7 +20,7 @@ use InvalidArgumentException;
  * lugar_id it names where the owner is now, or the last place visited.
  * Internal effect: only Skynet's own memory changes.
  */
-class NombrarLugar implements DeclaresEffect, HasExampleArguments, Routable, Tool
+class NombrarLugar implements DeclaresEffect, DescribesOutput, HasExampleArguments, Routable, Tool
 {
     public function name(): string
     {
@@ -30,6 +31,16 @@ class NombrarLugar implements DeclaresEffect, HasExampleArguments, Routable, Too
     public function routes(): array
     {
         return ['lugares.nombrar'];
+    }
+
+    public function outputSchema(): array
+    {
+        return Schema::object([
+            'status' => Schema::string(),
+            'lugar_id' => Schema::integer(),
+            'nombre' => Schema::string(),
+            'nombre_anterior' => Schema::string(nullable: true),
+        ]);
     }
 
     public function description(): string
