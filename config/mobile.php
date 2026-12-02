@@ -16,4 +16,11 @@ return [
     // How long a pairing code shown by `device:pair` stays valid.
     'pairing_ttl_minutes' => (int) env('MOBILE_PAIRING_TTL_MINUTES', 10),
 
+    // The model lab server (tools/model-lab, `lab` in docker/models). The
+    // Android test lab reaches its model tabs through /mobile/lab/*, behind the
+    // device token, so the lab itself stays on loopback.
+    'lab_url' => env('LAB_URL', 'http://127.0.0.1:5180'),
+    // A brain benchmark or long TTS can take a while.
+    'lab_timeout' => (int) env('LAB_TIMEOUT', 300),
+
 ];

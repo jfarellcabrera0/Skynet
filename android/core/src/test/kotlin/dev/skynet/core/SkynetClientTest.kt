@@ -95,6 +95,47 @@ class SkynetClientTest {
     }
 
     @Test
+    fun `streams the lab brain's server-sent events in order`() = runTest {
+        server.enqueue(
+            MockResponse().setHeader("Content-Type", "text/event-stream").setBody(
+                "data: {\"type\":\"reasoning\",\"text\":\"pienso\"}\n\n" +
+                    "data: {\"type\":\"content\",\"text\":\"Ho\"}\n\n" +
+                    ": keep-alive\n\n" +
+                    "data: {\"type\":\"content\",\"text\":\"la\"}\n\n" +
+                    "data: {\"type\":\"metrics\",\"metrics\":{\"ttftMs\":120.5,\"totalMs\":900,\"usage\":{\"promptTokens\":30,\"completionTokens\":2,\"totalTokens\":32}}}\n\n",
+            ),
+        )
+        val events = mutableListOf<dev.skynet.core.net.BrainEvent>()
+
+        SkynetClient(base(), token = "t").labBrain(
+            dev.skynet.core.net.BrainRequest(listOf(dev.skynet.core.net.LabMessage("user", "hola")), thinking = false),
+        ) { events += it }
+
+        assertEquals("/mobile/lab/brain", server.takeRequest().path)
+        assertEquals(
+            listOf(
+                dev.skynet.core.net.BrainEvent.Reasoning("pienso"),
+                dev.skynet.core.net.BrainEvent.Content("Ho"),
+                dev.skynet.core.net.BrainEvent.Content("la"),
+            ),
+            events.take(3),
+        )
+        val metrics = (events[3] as dev.skynet.core.net.BrainEvent.Metrics).metrics
+        assertEquals(120.5, metrics.ttftMs!!, 0.0)
+        assertEquals(30, metrics.usage!!.promptTokens)
+    }
+
+    @Test
+    fun `returns a tool's validation errors instead of throwing`() = runTest {
+        server.enqueue(MockResponse().setResponseCode(422).setBody("""{"error":"invalid_arguments","validation":["consulta is required"]}"""))
+
+        val run = SkynetClient(base(), token = "t").runTool("buscar_notas", kotlinx.serialization.json.JsonObject(emptyMap()))
+
+        assertEquals("""{"arguments":{}}""", server.takeRequest().body.readUtf8())
+        assertEquals("invalid_arguments", run.error)
+    }
+
+    @Test
     fun `revokes with DELETE on me`() = runTest {
         server.enqueue(MockResponse().setResponseCode(204))
 

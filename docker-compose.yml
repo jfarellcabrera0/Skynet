@@ -64,6 +64,8 @@ services:
       DECISION_URL: http://host.docker.internal:5190/decision
       OLLAMA_BASE_URL: http://host.docker.internal:11434
       OPENCODE_BASE_URL: http://host.docker.internal:4096
+      # The model lab (docker/models), proxied to the Android test lab under /mobile/lab.
+      LAB_URL: http://host.docker.internal:5180
       # Push goes to the ntfy service when its profile is up (PUSH_DRIVER=ntfy).
       NTFY_BASE_URL: http://ntfy
       # Reverb (realtime notifications) needs a PECL extension and its own

@@ -205,7 +205,7 @@ class ChatViewModel(
         /** Phone threads are named so they're easy to tell apart on the PC. */
         fun newSessionId(): String = "phone-" + UUID.randomUUID().toString().take(8)
 
-        internal fun classify(e: Exception): ChatError? = when (e) {
+        fun classify(e: Exception): ChatError? = when (e) {
             is SkynetUnreachableException -> ChatError.Unreachable
             is SkynetApiException -> when {
                 e.status == 401 -> ChatError.Revoked

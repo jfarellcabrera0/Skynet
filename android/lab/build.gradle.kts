@@ -40,4 +40,6 @@ android {
 dependencies {
     implementation(project(":core"))
     debugImplementation(libs.compose.ui.tooling)
+
+    testImplementation(libs.junit)
 }
